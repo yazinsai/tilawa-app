@@ -49,7 +49,16 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 export const PageView = memo(
   forwardRef<PagerHandle, Props>(function PageView({ page, frame, cover = 0, c, onPage, onTap, onMistake }, ref) {
   const list = useRef<FlatList<number>>(null);
-  const [zoomed, setZoomed] = useState(false);
+  // The zoomed page. It holds the pager still, but only while it is the page in view: a jump or a turn that follows the
+  // reciter takes the reader off it, and that ends the zoom, or the page they land on couldn't be swiped.
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  const inViewRef = useRef<number | undefined>(page);
+  const onZoom = useCallback((item: number, on: boolean) => {
+    // A pinch that ends once its page has gone doesn't count.
+    const holds = on && item === inViewRef.current;
+    setZoomed((was) => (holds ? item : was === item ? null : was));
+    return holds;
+  }, []);
   useImperativeHandle(ref, () => ({
     jump: (p) => list.current?.scrollToIndex({ index: p - 1, animated: false }),
     follow: (p) => list.current?.scrollToIndex({ index: p - 1, animated: true }),
@@ -61,6 +70,9 @@ export const PageView = memo(
   }, [onPage]);
   const [viewable] = useState(() => ({ viewableItems }: { viewableItems: { item?: number }[] }) => {
     const first = viewableItems[0]?.item;
+    // None for a moment after a jump, until its page is there.
+    inViewRef.current = first;
+    setZoomed((was) => (was === first ? was : null));
     if (first) onPageRef.current(first);
   });
   // Where the list is, in pages (0 is page 1), read off the scroll on the UI thread for the page turn. Under native
@@ -93,14 +105,14 @@ export const PageView = memo(
   const render = useCallback(
     ({ item }: { item: number }) => (
       <Leaf index={item - 1} p={p} count={PAGES.length} width={frame.width} height={frame.height} still={still}>
-        <Zoomable width={frame.width} height={frame.height} onTap={onTap} onZoom={setZoomed}>
+        <Zoomable width={frame.width} height={frame.height} onTap={onTap} zoomed={zoomed === item} onZoom={(on) => onZoom(item, on)}>
           {scrolls ? (
             <ScrollView
               ref={(view) => {
                 if (view) scrollers.current.set(item, view);
                 return () => void scrollers.current.delete(item);
               }}
-              scrollEnabled={!zoomed}
+              scrollEnabled={zoomed === null}
               style={{ height: frame.height }}
               contentContainerStyle={{ paddingBottom: cover }}
               showsVerticalScrollIndicator={false}
@@ -117,7 +129,7 @@ export const PageView = memo(
         </Zoomable>
       </Leaf>
     ),
-    [frame, cover, scrolls, zoomed, c, onTap, onMistake, p, still],
+    [frame, cover, scrolls, zoomed, onZoom, c, onTap, onMistake, p, still],
   );
   return (
     <View style={{ width: frame.width, height: frame.height, overflow: "hidden" }}>
@@ -134,7 +146,7 @@ export const PageView = memo(
         // the list must keep the app's own direction rather than override it.
         inverted={!I18nManager.isRTL}
         pagingEnabled
-        scrollEnabled={!zoomed}
+        scrollEnabled={zoomed === null}
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={page - 1}
         getItemLayout={(_, index) => ({ length: frame.width, offset: frame.width * index, index })}
@@ -197,19 +209,31 @@ export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }
   );
 });
 
-/** Pinch to zoom (1-3x), pan while zoomed, double tap to reset, single tap for the chrome. */
-function Zoomable({ width, height, onTap, onZoom, children }: { width: number; height: number; onTap: () => void; onZoom: (on: boolean) => void; children: React.ReactNode }) {
+/**
+ * Pinch to zoom (1-3x), pan while zoomed, double tap to reset, single tap for the chrome. The pager owns `zoomed`: it
+ * ends the zoom of a page that leaves the view, and `onZoom` says whether a zoom holds.
+ */
+function Zoomable({
+  width,
+  height,
+  onTap,
+  zoomed,
+  onZoom,
+  children,
+}: {
+  width: number;
+  height: number;
+  onTap: () => void;
+  zoomed: boolean;
+  onZoom: (on: boolean) => boolean;
+  children: React.ReactNode;
+}) {
   const scale = useSharedValue(1);
   const base = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
-  const [zoomed, setZoomed] = useState(false);
-  const report = (on: boolean) => {
-    setZoomed(on);
-    onZoom(on);
-  };
   const clampX = (v: number, s: number) => {
     "worklet";
     const m = (width * (s - 1)) / 2;
@@ -220,14 +244,30 @@ function Zoomable({ width, height, onTap, onZoom, children }: { width: number; h
     const m = (height * (s - 1)) / 2;
     return Math.min(m, Math.max(-m, v));
   };
-  const reset = () => {
+  const settle = () => {
     "worklet";
     scale.set(withTiming(1, { duration: 160 }));
     base.set(1);
     x.set(withTiming(0, { duration: 160 }));
     y.set(withTiming(0, { duration: 160 }));
+  };
+  const report = (on: boolean) => {
+    if (!onZoom(on) && on) settle();
+  };
+  const reset = () => {
+    "worklet";
+    settle();
     scheduleOnRN(report, false);
   };
+  // The pager ended the zoom, so the page is its own size when the reader comes back to it. After a double tap it
+  // already is (`base`).
+  useEffect(() => {
+    if (!zoomed) return;
+    return () => {
+      if (base.get() !== 1) settle();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the zoom ends
+  }, [zoomed]);
   const pinch = usePinchGesture({
     onUpdate: (e) => {
       scale.set(Math.min(3, Math.max(1, base.get() * e.scale)));
