@@ -178,18 +178,22 @@ function Mic({ status, c, label, hint, onPress, onLongPress }: { status: ReciteS
         accessibilityHint={hint}
         style={[styles.mic, body]}
       >
-        {busy ? (
-          <ActivityIndicator color={c.onFill} />
-        ) : (
-          <>
-            <Animated.View style={[styles.micIcon, micIcon]}>
-              <Icon name="mic" color={c.onFill} size={28} />
-            </Animated.View>
-            <Animated.View style={[styles.micIcon, stopIcon]}>
-              <Icon name="stop" color={c.onLight} size={28} />
-            </Animated.View>
-          </>
-        )}
+        {/* The touch belongs to the button, not to its icon: the icons change with the status, and a finger on one that
+            unmounts never reports lifting, so the tap was lost. */}
+        <View style={[StyleSheet.absoluteFill, styles.micFace]} pointerEvents="none">
+          {busy ? (
+            <ActivityIndicator color={c.onFill} />
+          ) : (
+            <>
+              <Animated.View style={[styles.micIcon, micIcon]}>
+                <Icon name="mic" color={c.onFill} size={28} />
+              </Animated.View>
+              <Animated.View style={[styles.micIcon, stopIcon]}>
+                <Icon name="stop" color={c.onLight} size={28} />
+              </Animated.View>
+            </>
+          )}
+        </View>
       </AnimatedPressable>
     </View>
   );
@@ -319,6 +323,7 @@ const styles = StyleSheet.create({
     height: MIC,
     borderRadius: MIC / 2,
   },
+  micFace: { alignItems: "center", justifyContent: "center" },
   micIcon: { position: "absolute" },
   // Centred below the mic, so the light comes up from the bottom edge and only grazes the page.
   glow: {
