@@ -51,3 +51,17 @@ jest.mock("react-native-gesture-handler", () => {
     useExclusiveGestures: gesture,
   };
 });
+
+// React Native's own mock never reports that a modal has gone, as iOS does: a sheet waits for that before the next opens.
+jest.mock("react-native/Libraries/Modal/Modal", () => {
+  const { useEffect, useRef } = require("react");
+  const Modal = ({ visible = true, onDismiss, children }) => {
+    const wasVisible = useRef(false);
+    useEffect(() => {
+      if (wasVisible.current && !visible) onDismiss?.();
+      wasVisible.current = visible;
+    }, [visible, onDismiss]);
+    return visible ? children : null;
+  };
+  return { __esModule: true, default: Modal };
+});
