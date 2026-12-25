@@ -528,6 +528,31 @@ describe("session handovers", () => {
     expect(store.get().said.has(g)).toBe(true);
   });
 
+  test("a guess from the drain of a take that found nobody isn't a word the reader said, and the take still counts as never found", async () => {
+    const { neverFound } = require("../../reader/feedback") as typeof import("../../reader/feedback");
+    const started = take.startTake({ quran, page: 1, source, teacher: true }).catch(() => {});
+    await settle();
+    source.starts[0].resolve();
+    await started;
+    source.feed(500);
+    // What the tracker makes of a quiet room on page 1: an ambiguous word of the passage's opening, at Stop only.
+    sessions[0].final = [{ ...locked(word(1, 5, 3), 400), expected: null, state: "ambiguous" }];
+    await take.stopTake();
+    expect(store.get().tracker).toBe("ambiguous");
+    expect(store.get().said.size).toBe(0);
+    expect(neverFound(store.get())).toBe(true);
+  });
+
+  test("an ambiguous word of the opening counts at Stop once the take has found the reader", async () => {
+    await listening();
+    source.feed(500);
+    const ambiguous = (w: number, timeMs: number): PositionEvent => ({ ...locked(word(1, 1, w), timeMs), state: "ambiguous" });
+    sessions[0].emit(ambiguous(1, 200));
+    sessions[0].final = [ambiguous(2, 400)];
+    await take.stopTake();
+    expect([...store.get().said]).toEqual([1, 2].map((w) => quran.gOf(word(1, 1, w))));
+  });
+
   test("Rolling on into the next surah hands the next session the audio the last one hadn't placed yet", async () => {
     await listening();
     source.feed(1000);

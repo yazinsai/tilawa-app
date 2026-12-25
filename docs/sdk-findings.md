@@ -18,7 +18,7 @@ Everything the app works around in `@tilawa/core` 3.0.0 and `onnxruntime-react-n
 
 ## 1. A passage's opening words can stay `ambiguous`
 
-`startMemorization` keeps the first words `ambiguous` when the same words occur elsewhere in the Quran. With Alafasy's Al-Baqarah 1–5, the first `locked` position is 2:2:1, 7.8 s in. The app counts an ambiguous position as real while its best candidate is within the first 16 words of the declared passage. Further in, an ambiguous candidate is only a guess, so it is ignored.
+`startMemorization` keeps the first words `ambiguous` when the same words occur elsewhere in the Quran. With Alafasy's Al-Baqarah 1–5, the first `locked` position is 2:2:1, 7.8 s in. The app counts an ambiguous position as real while its best candidate is within the first 16 words of the declared passage. Further in, an ambiguous candidate is only a guess, so it is ignored. One that first comes at Stop doesn't count: with nobody reciting in a quiet room, the tracker's final flush guesses such a word on pages 1 to 6 (`src/recite/take.ts`).
 
 ## 2. Hermes has no `crypto.randomUUID`
 

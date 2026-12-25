@@ -330,6 +330,8 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
   let holder: Flight | null = null;
   /** Set once the take has ended or failed: no more sessions, and no more handovers. */
   let closing = false;
+  /** Set while the sessions drain at Stop: their positions come from the tracker's final flush. */
+  let draining = false;
   /** Debug view: the last tracker state and word recorded, so only changes are. */
   let lastPos = "";
 
@@ -376,7 +378,10 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
       // Once a session is retired, only its checker verdicts still count.
       if (e.type === "position" && live !== me) return;
       if (e.type === "position") reciteStore.dispatch({ type: "tracker", state: e.state });
-      const a = actionOf(e, quran.gOf, session.id, passage);
+      // The final flush can guess a word when nobody recited: over a quiet room, pages 1 to 6 get an ambiguous one in
+      // the passage's opening. Until something has placed the reader, only a locked position does so there.
+      const guess = draining && !lockedOnce && e.type === "position" && e.state !== "locked";
+      const a = guess ? null : actionOf(e, quran.gOf, session.id, passage);
       const show = () => {
         if (a) reciteStore.dispatch(a);
         if (a?.type === "checker" && a.event.state === "confirmed") onConfirmed?.(`${session.id}:${a.event.id}`);
@@ -554,6 +559,7 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
      * its surah, the next surah's session takes the audio after them (as on any rollover) and drains in turn.
      */
     async end() {
+      draining = true;
       for (let l = live; l; l = live === l ? null : live) {
         await l.session.end().catch(() => []);
         if (live !== l) continue; // it rolled on while draining; retire() has ended it
