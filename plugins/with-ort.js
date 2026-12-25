@@ -15,6 +15,7 @@
 // 4. It extracts onnxruntime-android at `latest.integration`; this pins it to 1.24.3, the version iOS ships.
 // 5. Its unimodule.json makes Expo autolinking treat it as an Expo module, so its React Native package is never
 //    registered and NativeModules.Onnxruntime is null; this adds OnnxruntimePackage to MainApplication.
+// 6. On 32-bit ARM, opening the model crashes some phones; ort-rn-compat.h, force-included there too, avoids it.
 const { withDangerousMod, withMainApplication, withProjectBuildGradle } = require("expo/config-plugins");
 const { mergeContents } = require("@expo/config-plugins/build/utils/generateCode");
 const fs = require("node:fs");
@@ -44,6 +45,9 @@ const withAndroid = (config) =>
         "  if (p.name == 'onnxruntime-react-native') {",
         "    p.ext.VersionNumber = org.gradle.util.internal.VersionNumber",
         `    p.configurations.configureEach { resolutionStrategy.force 'com.microsoft.onnxruntime:onnxruntime-android:${ORT_VERSION}' }`,
+        "    p.plugins.withId('com.android.library') {",
+        "      p.android.defaultConfig.externalNativeBuild.cmake.cppFlags \"-include ${rootProject.file('../plugins/ort-rn-compat.h')}\"",
+        "    }",
         "  }",
         "}",
       ].join("\n"),

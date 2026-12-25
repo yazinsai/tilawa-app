@@ -15,6 +15,8 @@ Everything the app works around in `@tilawa/core` 3.0.0 and `onnxruntime-react-n
 | 9 | A retry of a confirmed mistake gets no verdict | `src/recite/state.ts` (`retried`) |
 | 10 | Starting on the next surah raises mistakes on the declared one | `src/recite/take.ts` |
 | 11 | Pronunciation Mode flags some correct words | Shown as hints; Easy turns it off (`src/recite/pronunciation.ts`) |
+| 12 | Opening the model crashes some 32-bit ARM phones (Android) | `plugins/ort-rn-compat.h` |
+| 13 | A horizontal `inverted` list freezes the app on Android 13 | `src/reader/PageView.tsx` (`HALF_TURN`) |
 
 ## 1. A passage's opening words can stay `ambiguous`
 
@@ -59,3 +61,11 @@ Declare Al-Kāfirūn (109:1–6), recite An-Naṣr (110:1–3), and the checker 
 ## 11. Pronunciation Mode flags some correct words
 
 Four clean clips by one professional reciter (193 words) raised 4 notes at this app's default level, Normal, and 8 with every check on (Node, lite model, 21 December 2026). That is a small sample, but treat the notes as practice hints and never as a grade. Memorization checks raised no mistakes on the same clips.
+
+## 12. Opening the model crashes some 32-bit ARM phones
+
+ONNX Runtime's `CommonSubexpressionElimination` hashes a small tensor attribute with `*reinterpret_cast<const int64_t*>(raw_data)`, and that data often sits at an odd address. On 32-bit ARM the read needs alignment. Some phones' kernels repair it; the others kill the app with SIGBUS (`BUS_ADRALN`) every time the engine loads. `plugins/ort-rn-compat.h` turns that one optimizer off on 32-bit ARM through `optimization.disable_specified_optimizers`. Checked on 25 December 2026 with the real armeabi-v7a library and the v6 lite model under `qemu-arm`: it crashes without the switch, and loads and runs with it.
+
+## 13. A horizontal `inverted` list freezes the app on Android 13
+
+This one is React Native's. It mirrors the list with `scaleX: -1`, which its Android transform code sets as a 180° turn about the X axis, and that leaves a perspective matrix on the text. Android 13 can never match such text in its glyph cache (`GrTextBlob::Key::operator==` returns false for perspective), so it can't remove it either: the cache grows with every frame until drawing blocks the app. React Native uses `scale: -1` for vertical lists for this reason, but not for horizontal ones. The pager sets it itself.

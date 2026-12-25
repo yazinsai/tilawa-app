@@ -5,7 +5,7 @@
  */
 import { forwardRef, memo, Profiler, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
-import { FlatList, I18nManager, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, I18nManager, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -43,6 +43,14 @@ type Props = {
   onTap: () => void;
   onMistake: (g: number) => void;
 };
+
+/**
+ * `inverted` mirrors a horizontal list with scaleX: -1, which React Native on Android sets as a 180° turn about the X
+ * axis. That gives the text a perspective matrix, and Android 13 never drops such text from its glyph cache: every
+ * frame adds more, until drawing takes seconds and the app stops responding. A half turn in the plane, undone in each
+ * cell, looks the same and stays flat. React Native does this for vertical lists itself.
+ */
+const HALF_TURN = Platform.OS === "android" && !I18nManager.isRTL ? { transform: [{ scale: -1 }] } : undefined;
 
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 
@@ -145,6 +153,8 @@ export const PageView = memo(
         // left-to-right app, inverting it does the same. VirtualizedList takes its offsets from I18nManager.isRTL, so
         // the list must keep the app's own direction rather than override it.
         inverted={!I18nManager.isRTL}
+        style={HALF_TURN}
+        CellRendererComponentStyle={HALF_TURN}
         pagingEnabled
         scrollEnabled={zoomed === null}
         showsHorizontalScrollIndicator={false}

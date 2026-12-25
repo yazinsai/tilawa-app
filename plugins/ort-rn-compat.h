@@ -1,5 +1,5 @@
-// Force-included into the onnxruntime-react-native pod (its only source is OnnxruntimeModule.mm) by
-// plugins/with-ort.js. Two fixes for onnxruntime-react-native 1.24.3 on React Native 0.88; see docs/sdk-findings.md.
+// Force-included into onnxruntime-react-native's sources (OnnxruntimeModule.mm in the pod, its C++ on Android) by
+// plugins/with-ort.js. Fixes for onnxruntime-react-native 1.24.3; see docs/sdk-findings.md.
 #ifdef __OBJC__
 #import <React/RCTBridge.h>
 #import <React/RCTBridgeModule.h>
@@ -25,4 +25,18 @@
   +(void)load { RCTRegisterModule(self); }            \
   -(dispatch_queue_t)methodQueue { return RCTJSThread; } \
   -(void)invalidate { env.reset(); }
+#endif
+
+// Finding 12. On 32-bit ARM, ONNX Runtime's CommonSubexpressionElimination reads a tensor attribute through a pointer
+// that isn't aligned, and phones whose kernel doesn't repair that read die with SIGBUS each time the model opens. Every
+// session is created without that optimizer there. The class stands in for Ort::SessionOptions in the files below it.
+// CMake's own compiler test gets this header too, without ONNX Runtime's include path.
+#if defined(__arm__) && __has_include(<onnxruntime_cxx_api.h>)
+#include <onnxruntime_cxx_api.h>
+namespace Ort {
+struct CompatSessionOptions : SessionOptions {
+  CompatSessionOptions() { AddConfigEntry("optimization.disable_specified_optimizers", "CommonSubexpressionElimination"); }
+};
+}  // namespace Ort
+#define SessionOptions CompatSessionOptions
 #endif
