@@ -8,6 +8,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useI18n } from "./i18n";
 import { EXIT_EASE, motion, SPRING } from "./motion";
 import { Press } from "./Press";
+import { SheetBody, useSheetScroll } from "./SheetBody";
 import { CLEAR, radius, type as typeScale, useColors, TOUCH } from "./theme";
 
 /**
@@ -52,6 +53,7 @@ function SheetModal({ visible, onClose, onGone, title, children }: { visible: bo
   const { c } = useColors();
   const { rtl } = useI18n();
   const insets = useSafeAreaInsets();
+  const { hitSlop, body } = useSheetScroll();
   const open = useSharedValue(0);
   const drag = useSharedValue(0);
   // Close to a typical sheet's height so the first frame of the entrance starts at the bottom edge, not far off-screen.
@@ -73,6 +75,7 @@ function SheetModal({ visible, onClose, onGone, title, children }: { visible: bo
   const pan = usePanGesture({
     activeOffsetY: 12,
     failOffsetX: [-24, 24],
+    hitSlop,
     onUpdate: (e) => drag.set(Math.max(0, e.translationY)),
     onDeactivate: (e) => {
       if (e.translationY > height.get() * 0.25 || e.velocityY > 800) scheduleOnRN(onClose);
@@ -95,12 +98,12 @@ function SheetModal({ visible, onClose, onGone, title, children }: { visible: bo
         <GestureDetector gesture={pan}>
           <Animated.View
             onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-            style={[styles.card, { backgroundColor: c.sheet, paddingBottom: insets.bottom + 16 }, card]}
+            style={[styles.card, { backgroundColor: c.sheet, marginTop: insets.top + 8, paddingBottom: insets.bottom + 16 }, card]}
             accessibilityViewIsModal
           >
             <View style={[styles.grip, { backgroundColor: c.rule }]} />
             {title ? <Text style={[typeScale(rtl).title, { color: c.ink }]}>{title}</Text> : null}
-            {children}
+            <SheetBody {...body}>{children}</SheetBody>
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -136,7 +139,8 @@ export function SheetButton({ label, onPress, primary, disabled, tone }: { label
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
-  card: { borderTopLeftRadius: radius.panel, borderTopRightRadius: radius.panel, paddingHorizontal: 22, paddingTop: 10, gap: 16 },
+  // Shrinks to what the screen leaves under the status bar; its body scrolls from there.
+  card: { flexShrink: 1, borderTopLeftRadius: radius.panel, borderTopRightRadius: radius.panel, paddingHorizontal: 22, paddingTop: 10, gap: 16 },
   grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 6 },
   button: { minHeight: TOUCH + 8, borderRadius: radius.control + 2, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
 });

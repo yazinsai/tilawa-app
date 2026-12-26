@@ -7,7 +7,7 @@
  */
 import { StatusBar } from "expo-status-bar";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, I18nManager, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { BackHandler, I18nManager, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import type { FlatList, StyleProp, ViewStyle } from "react-native";
 import Animated, { FadeIn, FadeOut, interpolate, interpolateColor, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useSharedValue } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
@@ -30,6 +30,8 @@ const PAGES = reportsAvailable ? [0, 1, 2, 3] : [0, 1, 2];
 const DAWN = 2;
 /** How far the ground's edge curves up at its middle. */
 const ARC = 26;
+/** What the button and the dots take at the foot of a page, above the bottom inset. */
+const CONTROLS = 124;
 /** The ground at night, and the text that sits on it. */
 const NIGHT = { ground: "#05060B", ink: "#F3ECDD", muted: "rgba(243,236,221,0.74)" };
 
@@ -47,6 +49,14 @@ export function Welcome() {
   const horizon = Math.round(height * (height < 740 ? 0.44 : 0.55));
   // The band of the city left clear under the demo card, where there is room for it.
   const city = height < 740 ? 0 : 50;
+
+  // Each page's ground starts at the horizon, and higher when its words need the room, as with large text or on the
+  // share page of a small phone. It goes no higher than a third of the screen: past that, the words scroll.
+  const [needs, setNeeds] = useState<number[]>([]);
+  const measure = useCallback((page: number, need: number) => {
+    setNeeds((all) => (all[page] === need ? all : PAGES.map((i) => (i === page ? need : all[i]))));
+  }, []);
+  const edges = PAGES.map((i) => Math.max(Math.round(height / 3), Math.min(horizon, height - insets.bottom - CONTROLS - (needs[i] ?? 0))));
 
   // How far through the pages the finger is: 0 night, 1 first light, 2 dawn.
   const sky = useSharedValue(0);
@@ -105,6 +115,8 @@ export function Welcome() {
         width={width}
         height={height}
         horizon={horizon}
+        edges={edges}
+        onMeasure={measure}
         city={city}
         card={card}
         column={column}
@@ -112,7 +124,7 @@ export function Welcome() {
         bottom={insets.bottom}
       />
     ),
-    [index, sky, day, sway, trail, width, height, horizon, city, card, column, insets.top, insets.bottom],
+    [index, sky, day, sway, trail, width, height, horizon, edges, measure, city, card, column, insets.top, insets.bottom],
   );
   return (
     <Animated.View entering={motion.reduced ? undefined : FadeIn.duration(200)} exiting={motion.reduced ? undefined : FadeOut.duration(220)} style={[StyleSheet.absoluteFill, { backgroundColor: NIGHT.ground }]} accessibilityViewIsModal>
@@ -170,6 +182,8 @@ const WelcomePage = memo(function WelcomePage({
   width,
   height,
   horizon,
+  edges,
+  onMeasure,
   city,
   card,
   column,
@@ -185,6 +199,8 @@ const WelcomePage = memo(function WelcomePage({
   width: number;
   height: number;
   horizon: number;
+  edges: number[];
+  onMeasure: (page: number, need: number) => void;
   city: number;
   card: number;
   column: number;
@@ -198,13 +214,17 @@ const WelcomePage = memo(function WelcomePage({
   const ink = night ? NIGHT.ink : c.ink;
   const muted = night ? NIGHT.muted : c.muted;
   const ground = night ? NIGHT.ground : c.paper;
-  const skyRoom = horizon - ARC - top - 48 - city;
+  // A ground that has risen takes the city's clear band first, then the drawing above it.
+  const clear = Math.max(0, city - (horizon - edges[item]));
+  const skyRoom = edges[item] - ARC - top - 48 - clear;
+  // Between two pages the ground moves with the finger, so their edges stay level.
+  const rise = useAnimatedStyle(() => ({ top: interpolate(sky.get(), PAGES, edges, "clamp") - ARC }));
   return (
     <View style={{ width, height }} accessible={false}>
       <Lanterns sky={day} sway={sway} trail={trail} width={width} cardTop={top + 48} cardHeight={skyRoom} cardWidth={card} />
       <Drift sky={sky} at={item} by={0} shrink style={[styles.sky, { top: top + 48, height: skyRoom }]}>
         {item === DAWN ? (
-          <Text style={[styles.mark, { color: "#111830", fontSize: Math.min(92, skyRoom * 0.34), lineHeight: Math.min(92, skyRoom * 0.34) * 1.9, marginBottom: city }]} accessibilityLabel={t.appName}>
+          <Text style={[styles.mark, { color: "#111830", fontSize: Math.min(92, skyRoom * 0.34), lineHeight: Math.min(92, skyRoom * 0.34) * 1.9, marginBottom: clear }]} accessibilityLabel={t.appName}>
             تلاوة
           </Text>
         ) : (
@@ -218,30 +238,35 @@ const WelcomePage = memo(function WelcomePage({
           />
         )}
       </Drift>
-      <View style={[styles.ground, { top: horizon - ARC }]}>
+      <Animated.View style={[styles.ground, rise]}>
         <Svg width={width} height={ARC + 2} style={styles.arc}>
           <Path d={`M0 ${ARC} Q${width / 2} ${-ARC * 0.55} ${width} ${ARC} V${ARC + 2} H0 Z`} fill={ground} />
           {night ? <Path d={`M0 ${ARC} Q${width / 2} ${-ARC * 0.55} ${width} ${ARC}`} stroke={SUN} strokeOpacity={item === 0 ? 0.35 : 0.7} strokeWidth={1} fill="none" /> : null}
         </Svg>
         <View style={[styles.fill, { backgroundColor: ground }]}>
-          <Drift sky={sky} at={item} by={width * 0.3} style={[styles.copy, { width: column, paddingBottom: bottom + 124 }]}>
-            <Text style={[ts.display, { color: ink }]} accessibilityRole="header">
-              {[t.welcomeListen, t.welcomeHide, t.welcomeYours, t.welcomeShare][item]}
-            </Text>
-            {item === 3 ? (
-              <ShareChoice />
-            ) : item === 2 ? (
-              <View style={styles.promises}>
-                <Pledge icon="offline" title={t.welcomeOffline} body={t.welcomeOfflineBody} />
-                <Pledge icon="lock" title={t.welcomePrivate} body={t.welcomePrivateBody} />
-                <Pledge icon="none" title={t.welcomeFree} body={t.welcomeFreeBody} />
+          <Drift sky={sky} at={item} by={width * 0.3} style={[styles.copy, { width: column, paddingBottom: bottom + CONTROLS }]}>
+            <ScrollView contentContainerStyle={styles.scroll} alwaysBounceVertical={false}>
+              {/* A little more than the words themselves, so a ground that rises for them leaves air above the title. */}
+              <View style={styles.words} onLayout={(e) => onMeasure(item, Math.ceil(e.nativeEvent.layout.height) + 12)}>
+                <Text style={[ts.display, { color: ink }]} accessibilityRole="header">
+                  {[t.welcomeListen, t.welcomeHide, t.welcomeYours, t.welcomeShare][item]}
+                </Text>
+                {item === 3 ? (
+                  <ShareChoice />
+                ) : item === 2 ? (
+                  <View style={styles.promises}>
+                    <Pledge icon="offline" title={t.welcomeOffline} body={t.welcomeOfflineBody} />
+                    <Pledge icon="lock" title={t.welcomePrivate} body={t.welcomePrivateBody} />
+                    <Pledge icon="none" title={t.welcomeFree} body={t.welcomeFreeBody} />
+                  </View>
+                ) : (
+                  <Text style={[ts.body, !rtl && styles.body, { color: muted }]}>{[t.welcomeListenBody, t.welcomeHideBody][item]}</Text>
+                )}
               </View>
-            ) : (
-              <Text style={[ts.body, !rtl && styles.body, { color: muted }]}>{[t.welcomeListenBody, t.welcomeHideBody][item]}</Text>
-            )}
+            </ScrollView>
           </Drift>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 });
@@ -325,7 +350,9 @@ const styles = StyleSheet.create({
   ground: { position: "absolute", left: 0, right: 0, bottom: 0 },
   arc: { marginBottom: -1 },
   fill: { flex: 1, alignItems: "center" },
-  copy: { flex: 1, paddingHorizontal: 28, gap: 10, justifyContent: "center" },
+  copy: { flex: 1 },
+  scroll: { flexGrow: 1, justifyContent: "center" },
+  words: { paddingHorizontal: 28, gap: 10 },
   body: { fontSize: 17, lineHeight: 25 },
   promises: { gap: 14, paddingTop: 6 },
   promise: { flexDirection: "row", alignItems: "center", gap: 14 },
