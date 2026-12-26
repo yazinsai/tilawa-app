@@ -17,6 +17,7 @@ import { Curl, Leaf, Spine } from "./PageTurn";
 import { Basmala, JustifiedLine, SurahHeader } from "./lines";
 import type { Ink } from "./lines";
 import { inView, offsetOf, setFollower, setRevealer } from "./follow";
+import { useMissed } from "./missed";
 import { useI18n } from "../ui/i18n";
 
 /** A printed line is 17 font sizes wide: three in four fit at their natural width. At 16, half were squeezed, by up to a quarter. */
@@ -200,7 +201,8 @@ export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }
   const lines = quran.layout.pages[page - 1].lines;
   const { padX, width, footer, rowH, size, height } = pageMetrics(frame, lines.length);
   const { t } = useI18n();
-  const ink: Ink = useMemo(() => ({ size, lineHeight: rowH, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint }), [size, rowH, c, onMistake, t.hiddenMistake, t.noteHint]);
+  const ink: Ink = useMemo(() => ({ size, lineHeight: rowH, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint, missedHint: t.missedHint }), [size, rowH, c, onMistake, t.hiddenMistake, t.noteHint, t.missedHint]);
+  const missed = useMissed(page);
   return (
     <View style={{ width: frame.width, height, backgroundColor: c.paper, paddingTop: frame.top + 4, paddingBottom: frame.bottom, paddingHorizontal: padX }}>
       <View style={[styles.body, lines.length < ROWS && styles.short]}>
@@ -210,7 +212,7 @@ export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }
           ) : line.kind === "basmala" ? (
             <Basmala key={i} size={size} height={rowH} c={c} />
           ) : (
-            <JustifiedLine key={i} tokens={line.tokens} ink={ink} width={width} height={rowH} centered={line.centered} />
+            <JustifiedLine key={i} tokens={line.tokens} ink={ink} missed={missed} width={width} height={rowH} centered={line.centered} />
           ),
         )}
       </View>

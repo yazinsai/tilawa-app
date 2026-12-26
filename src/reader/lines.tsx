@@ -3,19 +3,22 @@ import { memo, useCallback, useRef, useState } from "react";
 import { PixelRatio, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { quran } from "../quran/data";
+import type { Level } from "../progress/recall";
 import { fonts } from "../ui/theme";
 import type { Palette } from "../ui/theme";
 import { Word } from "./Word";
 
-export type Ink = { size: number; lineHeight: number; c: Palette; onMistake?: (g: number) => void; hiddenMistake?: string; noteHint?: string };
+export type Ink = { size: number; lineHeight: number; c: Palette; onMistake?: (g: number) => void; hiddenMistake?: string; noteHint?: string; missedHint?: string };
+/** The page's words missed in earlier sessions. */
+type Missed = ReadonlyMap<number, Level>;
 
 /** Words and āyah markers of a layout line, in reading order. `onWidth` hears each token's width by index. */
-export function Tokens({ tokens, ink, onWidth }: { tokens: number[]; ink: Ink; onWidth?: (i: number, w: number) => void }) {
+export function Tokens({ tokens, ink, missed, onWidth }: { tokens: number[]; ink: Ink; missed?: Missed; onWidth?: (i: number, w: number) => void }) {
   return tokens.map((tok, i) =>
     tok < 0 ? (
       <Word key={tok} g={~tok} marker text={quran.markerText(~tok)} i={i} onWidth={onWidth} {...ink} />
     ) : (
-      <Word key={tok} g={tok} text={quran.wordText(tok)} i={i} onWidth={onWidth} {...ink} />
+      <Word key={tok} g={tok} text={quran.wordText(tok)} missed={missed?.get(tok)} i={i} onWidth={onWidth} {...ink} />
     ),
   );
 }
@@ -27,7 +30,7 @@ const NARROWEST = 0.95;
  * A printed line set edge to edge. Some lines are a little wider than the page at the shared size; such a line measures
  * its words and narrows them to fit. Past NARROWEST the letters look warped, so the rest comes off their height too.
  */
-export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, width, height, centered }: { tokens: number[]; ink: Ink; width: number; height: number; centered?: boolean }) {
+export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, missed, width, height, centered }: { tokens: number[]; ink: Ink; missed?: Missed; width: number; height: number; centered?: boolean }) {
   const widths = useRef<number[]>([]);
   const [scale, setScale] = useState(1);
   const onWidth = useCallback(
@@ -54,7 +57,7 @@ export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, width, h
         { height, width: w, marginHorizontal: (width - w) / 2, justifyContent: centered ? "center" : "space-between", transform: [{ scaleX: scale }, { scaleY: Math.min(1, scale / NARROWEST) }] },
       ]}
     >
-      <Tokens tokens={tokens} ink={ink} onWidth={onWidth} />
+      <Tokens tokens={tokens} ink={ink} missed={missed} onWidth={onWidth} />
     </View>
   );
 });
