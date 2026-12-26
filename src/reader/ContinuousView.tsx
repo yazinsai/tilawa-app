@@ -14,6 +14,7 @@ import { useI18n } from "../ui/i18n";
 import type { Palette } from "../ui/theme";
 import { Basmala, SurahHeader, Tokens } from "./lines";
 import type { Ink } from "./lines";
+import { useTajweed } from "./tajweed";
 import { inView, offsetOf, setFollower, setRevealer } from "./follow";
 import type { Frame, PagerHandle } from "./PageView";
 
@@ -99,9 +100,10 @@ export const ContinuousView = memo(
       onPageRef.current(first);
     });
     const { t } = useI18n();
+    const tajweed = useTajweed();
     const ink: Ink = useMemo(
-      () => ({ size, lineHeight: size * 2.15, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint }),
-      [size, c, onMistake, t.hiddenMistake, t.noteHint],
+      () => ({ size, lineHeight: size * 2.15, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint, tajweed }),
+      [size, c, onMistake, t.hiddenMistake, t.noteHint, tajweed],
     );
     const data = useMemo(() => pagesIn(range), [range]);
     const renderItem = useCallback(({ item }: { item: number }) => <ContinuousPage page={item} ink={ink} onTap={onTap} />, [ink, onTap]);
@@ -136,7 +138,7 @@ export const ContinuousView = memo(
 );
 
 const ContinuousPage = memo(function ContinuousPage({ page, ink, onTap }: { page: number; ink: Ink; onTap: () => void }) {
-  const { c, size } = ink;
+  const { c, size, tajweed } = ink;
   return (
     <Pressable onPress={onTap} style={styles.page} accessible={false}>
       <View style={styles.mark}>
@@ -148,7 +150,7 @@ const ContinuousPage = memo(function ContinuousPage({ page, ink, onTap }: { page
         b.kind === "surah" ? (
           <SurahHeader key={i} surah={b.surah} size={size} height={size * 2.6} c={c} />
         ) : b.kind === "basmala" ? (
-          <Basmala key={i} size={size} height={size * 2.3} c={c} />
+          <Basmala key={i} size={size} height={size * 2.3} c={c} tajweed={tajweed} />
         ) : (
           <View key={i} style={[styles.flow, { columnGap: size * 0.12 }]}>
             <Tokens tokens={b.tokens} ink={ink} />

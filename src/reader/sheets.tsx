@@ -12,6 +12,7 @@ import { useI18n } from "../ui/i18n";
 import { motion, SPRING } from "../ui/motion";
 import { setSettings, useSettings } from "../ui/settings";
 import { Press } from "../ui/Press";
+import { Card, Link } from "../ui/Screen";
 import { Sheet, SheetButton, useLast } from "../ui/Sheet";
 import { fonts, radius, type as typeScale, useColors } from "../ui/theme";
 import { NoteBody, NotesSummary, usePronunciationSummary } from "./pronunciation";
@@ -109,7 +110,7 @@ export function DisplaySheet({ visible, onClose, clips, onFeedClip }: { visible:
   const { c } = useColors();
   const { t, rtl } = useI18n();
   const ts = typeScale(rtl);
-  const { mode, fontSize, theme } = useSettings();
+  const { mode, fontSize, theme, tajweed } = useSettings();
   return (
     <Sheet visible={visible} onClose={onClose} title={t.display}>
       <Segmented
@@ -129,6 +130,12 @@ export function DisplaySheet({ visible, onClose, clips, onFeedClip }: { visible:
         ]}
         onChange={(v) => setSettings({ theme: v })}
       />
+      <Card>
+        <Link label={t.tajweedColours} help={tajweed ? t.on : t.off} onPress={() => {
+          onClose();
+          router.push("/tajweed");
+        }} />
+      </Card>
       {mode === "continuous" && (
         <View style={{ gap: 6 }}>
           <Text style={[ts.label, { color: c.muted }]}>{t.fontSize}</Text>

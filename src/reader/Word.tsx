@@ -8,6 +8,9 @@ import { W } from "../recite/state";
 import { motion } from "../ui/motion";
 import { CLEAR, fonts } from "../ui/theme";
 import { follow, reveal } from "./follow";
+import { tajweedPieces } from "./tajweed";
+import type { Scheme } from "./tajweed";
+import { coloured, tajweedStyle } from "./TajweedText";
 import type { Palette } from "../ui/theme";
 
 export type WordProps = {
@@ -25,7 +28,12 @@ export type WordProps = {
   /** Index in its line, for `onWidth`. */
   i?: number;
   onWidth?: (i: number, width: number) => void;
+  /** Colour its letters by tajweed rule, in this theme's colours. */
+  tajweed?: Scheme;
 };
+
+/** A word the reciter's voice or the checker has touched, or that hide mode covers, keeps its one colour. */
+const ONE_COLOUR = W.current | W.said | W.hidden | W.uncovered | W.mistake | W.note;
 
 /**
  * Android's ReactTextView falls into TextView.onDraw() on first draw and after every setText/color update (Fabric
@@ -47,7 +55,7 @@ const GUARD_WIDTH = 2 * 0.208 * GUARD_SCALE;
 const INK_HEIGHT = 2.7;
 
 /** One layout token. It subscribes to its own `g` only, so a position change re-renders a handful of words. */
-export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, onMistake, hiddenMistake, noteHint, i = 0, onWidth }: WordProps) {
+export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, onMistake, hiddenMistake, noteHint, i = 0, onWidth, tajweed }: WordProps) {
   const f = useWordFlags(g, marker);
   const hidden = (f & W.hidden) !== 0;
   // A word hide mode uncovers for its mistake shows in the checker colour, so it reads as missed rather than recited.
@@ -73,6 +81,8 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
   const android = Platform.OS === "android";
   const guardWidth = android ? size * GUARD_WIDTH : 0;
   const guardStyle = android ? { fontFamily: fonts.display, fontSize: size * GUARD_SCALE } : undefined;
+  const pieces = tajweed && !marker && !(f & ONE_COLOUR) ? tajweedPieces(g) : null;
+  const ink = pieces && tajweed ? coloured(pieces, tajweed) : text;
   const inkHeight = Math.max(lineHeight, size * INK_HEIGHT);
   const duration = motion.reduced ? 0 : 160;
   return (
@@ -101,6 +111,7 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
         accessibilityHint={note ? noteHint : undefined}
         style={[
           styles.text,
+          pieces && tajweed ? tajweedStyle(tajweed) : undefined,
           {
             fontSize: size,
             lineHeight: inkHeight,
@@ -115,11 +126,11 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
         {android ? (
           <>
             <Text style={guardStyle}>{GUARD}</Text>
-            {text}
+            {ink}
             <Text style={guardStyle}>{GUARD}</Text>
           </>
         ) : (
-          text
+          ink
         )}
       </Animated.Text>
       {note ? (

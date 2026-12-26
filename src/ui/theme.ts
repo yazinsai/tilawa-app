@@ -71,6 +71,8 @@ export type Palette = (typeof palettes)["light"];
 export const fonts = {
   /** The Mushaf face: DigitalKhatt New Madina draws the āyah rosette from U+06DD + digits. */
   quran: Platform.select({ ios: "DigitalKhatt New Madina", default: "DigitalKhatt-NewMadina" }),
+  /** The Mushaf face again, drawing tajweed colours. Android only (see src/reader/tajweed.ts), loaded when they are on. */
+  tajweed: { light: "TilawaTajweed-Light", dark: "TilawaTajweed-Dark" },
   arabic: "IBMPlexSansArabic-Regular",
   arabicBold: "IBMPlexSansArabic-SemiBold",
   /** Titles and figures in English: tilawa.dev's face. Loaded by the root layout. */

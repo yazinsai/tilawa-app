@@ -11,6 +11,7 @@
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
+import { useSetting } from "../ui/settings";
 import { palettes } from "../ui/theme";
 import type { Palette } from "../ui/theme";
 
@@ -107,9 +108,14 @@ function AnimatedLeaf({
     // clipping everything behind the turning leaf so only 1 screen of text is ever drawn.
     return { transform: [{ translateX: rel < 0 ? -rel * width : 0 }] };
   });
+  // Android takes about twice as long to draw a page of coloured letters, on every frame of the turn: with tajweed
+  // colours on, the page is drawn once into a texture and the turn moves that. Zooming happens inside it, so text stays sharp.
+  const coloured = useSetting("tajweed");
   return (
     <View style={{ width, height, overflow: "hidden" }}>
-      <Animated.View style={[{ width, height }, style]}>{children}</Animated.View>
+      <Animated.View renderToHardwareTextureAndroid={coloured} style={[{ width, height }, style]}>
+        {children}
+      </Animated.View>
     </View>
   );
 }

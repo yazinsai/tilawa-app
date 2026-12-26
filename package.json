@@ -16,7 +16,8 @@
     "test": "jest",
     "fetch:model": "node tools/fetch-model.mjs",
     "build:quran": "node tools/build-quran.mjs",
-    "verify:quran": "node tools/verify-quran.mjs",
+    "build:tajweed": "node tools/build-tajweed.mjs",
+    "verify:quran": "node tools/verify-quran.mjs && node tools/verify-tajweed.mjs",
     "eas-build-post-install": "node tools/fetch-model.mjs"
   },
   "dependencies": {

@@ -65,6 +65,9 @@ export default function Settings() {
             onChange={(mode) => setSettings({ mode })}
           />
         </Card>
+        <Card>
+          <Link label={t.tajweedColours} help={s.tajweed ? t.on : t.off} onPress={() => router.push("/tajweed")} />
+        </Card>
       </Section>
       <Card>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.row}>

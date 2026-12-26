@@ -38,3 +38,25 @@ QUL already splits `بَعْدَ مَا` (2:181, 8:6, 13:37) the way ref-v2 does
 - **Centered lines:** on page 604, the QCF V2 glyph widths show the same four short lines that QUL marks centered.
 
 In QUL's layout, eighteen surah headers sit on the last line of the page before their first āyah (not checked against print): surahs 4, 10, 22, 23, 24, 26, 27, 32, 33, 37, 38, 45, 47, 53, 60, 64, 65 and 80. `startPage` is the page of āyah 1.
+
+## Tajweed colours
+
+`tajweed.json` says which letters of the words above take which rule's colour. `tools/build-tajweed.mjs` writes it (`npm run build:tajweed`) from the bundled word text alone: the Madina print spells the rules out (a madda over a lengthened vowel, no sukun on a noon or a meem that hides or merges, a small meem for iqlab, open tanwin before a letter that changes it), and `tools/tajweed-rules.mjs` reads them. The build stops on a spelling the rules don't cover.
+
+One string per āyah, its words separated by spaces. A word is a run of three-character spans: the rule, where it starts in the word and its length in UTF-16 units, both in base 36. `h04` colours the first four units as heavy.
+
+| Rule | Letters |
+| --- | --- |
+| `l` | Madd lazim, 6 counts, and the lengthened opening letters |
+| `w` | Madd muttasil, 4 or 5 |
+| `j` | Madd munfasil, 4 or 5; ʿarid and leen at the end of an āyah, 2, 4 or 6 |
+| `g` | Ghunna: doubled noon and meem, ikhfa, iqlab, the letter that carries an idgham with ghunna, the shafawi rules |
+| `q` | Qalqala, also on the letter an āyah ends on |
+| `h` | خ ص ض غ ط ق ظ, the heavy ra, the heavy lam of ٱللَّه |
+| `s` | Written, not read: hamzat al-wasl, a merged letter, a letter under the small circle, the waw of ٱلصَّلَوٰةَ |
+
+Riwāya: Hafs ʿan ʿAsim, by al-Shatibiyya. The reader reads on inside an āyah and stops at its end. A natural madd of 2 counts takes no colour.
+
+`npm run verify:quran` compares the result with the SDK's `ref-v6-45.json` (made with [quran-transcript](https://github.com/obadx/quran-transcript), MIT). `node tools/verify-tajweed.mjs <folder>` also compares it, letter by letter, with [cpfair/quran-tajweed](https://github.com/cpfair/quran-tajweed) (CC BY 4.0, commit `496f71c`), which is not bundled. Both list every difference and its reason, and fail on any other.
+
+**Android fonts.** `assets/fonts/TilawaTajweed-Light.ttf` and `-Dark.ttf` are `DigitalKhatt-NewMadina.ttf` at its regular weight, cut down to the Mushaf's glyphs, with coloured copies of the letters (SIL OFL 1.1, as the original). `tools/build-tajweed-font.py` builds them and shapes every coloured word with HarfBuzz, plain in the app's font and coloured in the new one: the fonts are written only if each glyph lands in the same place.

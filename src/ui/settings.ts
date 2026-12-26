@@ -9,6 +9,8 @@ export type Settings = {
   theme: "system" | "light" | "dark";
   lang: "system" | "en" | "ar";
   mode: "page" | "continuous";
+  /** Colour the Mushaf's letters by tajweed rule. */
+  tajweed: boolean;
   /** Continuous mode's Quran font size, pt. */
   fontSize: number;
   /** Share short recordings of flagged moments: unasked until the one-time sheet is answered. */
@@ -41,7 +43,7 @@ export type Settings = {
   debug: boolean;
 };
 
-const DEFAULTS: Settings = { theme: "system", lang: "system", mode: "page", fontSize: 28, share: "unasked", contributor: "", khatma: 1, lastPage: 0, background: false, onboarded: false, reportsNotBefore: 0, ...applyCheckingLevel("normal"), alerts: true, sound: false, prompt: true, teacher: false, debug: false };
+const DEFAULTS: Settings = { theme: "system", lang: "system", mode: "page", tajweed: false, fontSize: 28, share: "unasked", contributor: "", khatma: 1, lastPage: 0, background: false, onboarded: false, reportsNotBefore: 0, ...applyCheckingLevel("normal"), alerts: true, sound: false, prompt: true, teacher: false, debug: false };
 
 function load(): Settings {
   const rows = db.getAllSync<{ key: string; value: string }>("SELECT key, value FROM settings");

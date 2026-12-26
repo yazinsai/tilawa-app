@@ -5,9 +5,12 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { quran } from "../quran/data";
 import { fonts } from "../ui/theme";
 import type { Palette } from "../ui/theme";
+import { tajweedPieces } from "./tajweed";
+import type { Scheme } from "./tajweed";
+import { coloured, tajweedStyle } from "./TajweedText";
 import { Word } from "./Word";
 
-export type Ink = { size: number; lineHeight: number; c: Palette; onMistake?: (g: number) => void; hiddenMistake?: string; noteHint?: string };
+export type Ink = { size: number; lineHeight: number; c: Palette; onMistake?: (g: number) => void; hiddenMistake?: string; noteHint?: string; tajweed?: Scheme };
 
 /** Words and āyah markers of a layout line, in reading order. `onWidth` hears each token's width by index. */
 export function Tokens({ tokens, ink, onWidth }: { tokens: number[]; ink: Ink; onWidth?: (i: number, w: number) => void }) {
@@ -60,6 +63,7 @@ export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, width, h
 });
 
 const BASMALA = quran.ayahs[0].words.join(" ");
+const basmalaPieces = () => quran.ayahs[0].words.flatMap((text, g) => [...(g ? [{ text: " " }] : []), ...(tajweedPieces(g) ?? [{ text }])]);
 
 /**
  * A surah's opening: its name in a long pointed frame, as the printed Mushaf sets it. The one ornament on the page.
@@ -90,10 +94,12 @@ export const SurahHeader = memo(function SurahHeader({ surah, size, height, c }:
   );
 });
 
-export const Basmala = memo(function Basmala({ size, height, c }: { size: number; height: number; c: Palette }) {
+export const Basmala = memo(function Basmala({ size, height, c, tajweed }: { size: number; height: number; c: Palette; tajweed?: Scheme }) {
   return (
     <View style={[styles.center, { height }]}>
-      <Text style={[styles.span, { fontSize: size, lineHeight: height, color: c.ink }]}>{BASMALA}</Text>
+      <Text accessibilityLabel={tajweed && BASMALA} style={[styles.span, tajweed && tajweedStyle(tajweed), { fontSize: size, lineHeight: height, color: c.ink }]}>
+        {tajweed ? coloured(basmalaPieces(), tajweed) : BASMALA}
+      </Text>
     </View>
   );
 });

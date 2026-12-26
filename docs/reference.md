@@ -51,6 +51,8 @@ Audio leaves the phone only as a problem report the reader chose to share. Setti
 
 `assets/quran/` is already built. `npm run build:quran` rebuilds it, and `npm run verify:quran` checks all 6,236 āyāt and 604 pages against the SDK. Sources and terms are in [SOURCES.md](../assets/quran/SOURCES.md).
 
+`npm run build:tajweed` rebuilds the tajweed colours from the same text, and `python3 tools/build-tajweed-font.py` (needs `fonttools` and `uharfbuzz`) the two fonts that draw them on Android. Run both after changing the word text or the rules in `tools/tajweed-rules.mjs`, and the second after changing a colour in `src/reader/tajweed-palette.json`.
+
 ## Checks
 
 ```sh
