@@ -20,6 +20,15 @@ export const native = {
   /** The mistake sound's context while it runs, and the tones it has started. */
   player: null as AudioContext | null,
   tones: 0,
+  /** The iOS session category last asked for. */
+  category: undefined as string | undefined,
+  /** Parts of recordings started so far, [offset, duration] in seconds, and what ends the one playing now. */
+  parts: [] as [number, number][],
+  finish: null as (() => void) | null,
+  /** The length `decodeAudioData` gives a recording, in seconds; null when it can't be decoded. */
+  decoded: 10 as number | null,
+  /** Where the sound in that recording ends, in seconds; the rest is silence. */
+  sounds: 10,
   /** Lands the oldest held session call. */
   land() {
     native.held.shift()?.();
@@ -28,7 +37,7 @@ export const native = {
 
 export const AudioManager = {
   requestRecordingPermissions: async () => "Granted",
-  setSystemOptions: () => {},
+  setSystemOptions: (o: { ios?: { category?: string } }) => void (native.category = o.ios?.category),
   observeAudioInterruptions: (type: string | false) => void (native.focus = type !== false),
   setAudioSessionActivity: (on: boolean) =>
     new Promise<boolean>((resolve) => {
@@ -88,7 +97,7 @@ export class AudioRecorder {
   }
 }
 
-const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
 
 /** A player: running from resume() to close(). `recorded` says whether a recorder was already recording when it started. */
 export class AudioContext {
@@ -103,10 +112,26 @@ export class AudioContext {
   }
   async close() {
     this.state = "closed";
+    native.finish = null;
     if (native.player === this) native.player = null;
   }
   createGain() {
     return { gain: param(), connect: <T>(n: T) => n };
+  }
+  createBufferSource() {
+    const source = {
+      buffer: null as unknown,
+      onended: null as (() => void) | null,
+      connect: <T>(n: T) => n,
+      start(_when: number, offset: number, duration: number) {
+        native.parts.push([offset, duration]);
+        native.finish = () => {
+          native.finish = null;
+          source.onended?.();
+        };
+      },
+    };
+    return source;
   }
   createOscillator() {
     return { frequency: param(), connect: <T>(n: T) => n, start: () => void native.tones++, stop() {} };
@@ -118,3 +143,9 @@ export const RecordingNotificationManager = {
   hide: async () => {},
   addEventListener: () => ({ remove() {} }),
 };
+
+export async function decodeAudioData(_uri: string, sampleRate: number) {
+  if (native.decoded === null) throw new Error("Failed to decode audio data.");
+  const pcm = new Float32Array(native.decoded * sampleRate).fill(0.5, 0, native.sounds * sampleRate);
+  return { duration: native.decoded, sampleRate, getChannelData: () => pcm };
+}

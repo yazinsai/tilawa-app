@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { tidy } from "../src/qari/files";
 import { startReports } from "../src/reports";
 import { langOf, syncDirection } from "../src/ui/i18n";
 import { motion } from "../src/ui/motion";
@@ -22,6 +23,8 @@ export default function RootLayout() {
   const { c, scheme } = useColors();
   const { onboarded } = useSettings();
   useEffect(startReports, []);
+  // Qari recordings are kept for a week at most.
+  useEffect(() => tidy(), []);
   // The title face comes with the bundle; the first frame waits the few milliseconds it takes to register.
   const [fontsReady] = useFonts({ [fonts.display]: require("../assets/fonts/BricolageGrotesque-SemiBold.ttf") });
   if (flipping || !fontsReady) return <View style={{ flex: 1, backgroundColor: c.paper }} />;

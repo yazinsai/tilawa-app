@@ -19,7 +19,7 @@ import type { EngineEvent, SessionPolicy, TilawaSession } from "@tilawa/core";
 import type { IncidentKind, ReportConsent } from "@tilawa/core/report";
 import type { Quran } from "../quran";
 import { microphone, play, within } from "./audio";
-import { muffle } from "./chime";
+import { muffle, TAIL_MS } from "./chime";
 import { hearLevel } from "./level";
 import type { AudioSource } from "./audio";
 import { loadEngine } from "./engine";
@@ -281,16 +281,21 @@ function fail(from: Take, e: unknown): Promise<void> {
  * the clip around that mistake, from the session that owns it; without, the last five minutes of the take.
  */
 /**
- * Teacher mode: plays the reader's attempt at mistake `mistakeId` back from the tape. The mic's audio is dropped
- * meanwhile, so neither the session nor the tape hears the playback. Resolves once it has played.
+ * Teacher mode: plays the reader's attempt at mistake `mistakeId` back from the tape, then whatever `then` plays (the
+ * qari's word). The mic's audio is dropped from the first to the last of it, and after `then` until the room is quiet
+ * again (TAIL_MS), so neither the session nor the tape hears any of it. Resolves once it has played.
  */
-export async function playAttempt(mistakeId: string): Promise<void> {
+export async function playAttempt(mistakeId: string, then?: () => Promise<void>): Promise<void> {
   const m = reciteStore.get().mistakes.get(mistakeId);
   const t = take;
   if (!t || !m) return;
   t.muted = true;
   try {
     await play(t.attempt(m));
+    if (then) {
+      await then();
+      await new Promise((r) => setTimeout(r, TAIL_MS));
+    }
   } finally {
     t.muted = false;
   }

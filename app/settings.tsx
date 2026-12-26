@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { deleteSent, reportsAvailable, useSentReports } from "../src/reports";
 import type { SentReport } from "../src/reports";
+import { QariSettings } from "../src/reader/qari";
 import { CheckingLevelControl, Segmented } from "../src/reader/sheets";
 import { langOf, syncDirection, useI18n } from "../src/ui/i18n";
 import { Icon } from "../src/ui/icons";
@@ -30,6 +31,7 @@ export default function Settings() {
           <Link label={t.customizeRules} onPress={() => router.push("/pronunciation")} />
         </Card>
       </Section>
+      <QariSettings />
       <Section title={t.reading}>
         <Card style={styles.reading}>
           <Text style={[ts.label, { color: c.ink }]}>{t.theme}</Text>

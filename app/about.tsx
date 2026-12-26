@@ -15,7 +15,7 @@ export default function About() {
   const { t, rtl } = useI18n();
   const ts = typeScale(rtl);
   const { width } = useWindowDimensions();
-  const credits = [t.creditLayout, t.creditFont, t.creditMeta, t.creditEngine, t.creditPlex];
+  const credits = [t.creditLayout, t.creditFont, t.creditMeta, t.creditQari, t.creditEngine, t.creditPlex];
   const links = [
     [t.privacyPolicy, "https://tilawa.dev/privacy"],
     [t.support, "https://tilawa.dev/support"],

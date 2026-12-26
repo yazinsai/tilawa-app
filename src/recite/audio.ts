@@ -1,5 +1,6 @@
 /** Where PCM comes from: the microphone, or (dev only) a recorded clip pushed through the same path. */
 import { AudioContext, AudioManager, AudioRecorder } from "react-native-audio-api";
+import type { AudioBuffer } from "react-native-audio-api";
 import { closeChime, openChime } from "./chime";
 import type { PauseReason } from "./state";
 
@@ -44,9 +45,12 @@ export async function within(p: Promise<unknown>, ms: number): Promise<boolean> 
  * the owner gives them back, and only once its own activation has landed, so a native call of an earlier take that
  * lands late can never turn off the next take's session (on iOS, turning it off also stops the recording). `settled`
  * is the owner's native calls still running: the next start waits for all of them, however long they take, and its
- * take shows starting meanwhile (a Stop ends that take at once, and its start goes no further).
+ * take shows starting meanwhile (a Stop ends that take at once, and its start goes no further). `mic` is on from a mic's
+ * start to its stop: a recording that plays with the session to itself (`playAlone`) never plays then.
  */
-const session = { owner: 0, settled: Promise.resolve() as Promise<unknown> };
+const session = { owner: 0, settled: Promise.resolve() as Promise<unknown>, mic: false };
+/** Ends the recording that `playAlone` is playing or about to play, if any. */
+let hush = () => {};
 
 /**
  * 16 kHz mono float PCM in 100 ms buffers. iOS: the record category in measurement mode (no voice processing or AGC),
@@ -75,9 +79,11 @@ export function microphone({ sound = false, playback = false } = {}): AudioSourc
       const go = () => {
         if (signal?.aborted) throw new Error("The microphone start was cancelled");
       };
+      hush();
       await session.settled;
       go();
       const me = (armed = ++session.owner);
+      session.mic = true;
       const live = () => armed === me;
       try {
         // iOS mutes haptics while recording unless the session allows them: a mistake alert is one.
@@ -142,6 +148,7 @@ export function microphone({ sound = false, playback = false } = {}): AudioSourc
       const me = armed;
       if (!me) return;
       armed = 0;
+      if (session.owner === me) session.mic = false;
       const watchers = unwatch;
       unwatch = () => {};
       const released = (async () => {
@@ -182,5 +189,75 @@ export async function play(pcm: Float32Array): Promise<void> {
     await within(ended, (pcm.length / RATE) * 1000 + 1000);
   } finally {
     await ctx.close().catch(() => {});
+  }
+}
+
+/** Seconds `from` to `to` of a decoded recording. */
+export type Part = { buffer: AudioBuffer; from: number; to: number };
+
+/** A cut mid-recitation fades in and out this long, so it doesn't click. */
+const FADE_S = 0.02;
+
+/** Plays a part of a recording in the audio session as it is. Resolves when it has played, or once `signal` aborts. */
+export async function playPart({ buffer, from, to }: Part, signal: AbortSignal): Promise<void> {
+  if (signal.aborted || to <= from) return;
+  const ctx = new AudioContext({ sampleRate: buffer.sampleRate });
+  let done = () => {};
+  const ended = new Promise<void>((resolve) => (done = resolve));
+  signal.addEventListener("abort", done);
+  try {
+    const source = ctx.createBufferSource();
+    const volume = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(volume).connect(ctx.destination);
+    source.onended = done;
+    const at = ctx.currentTime;
+    const end = at + to - from;
+    volume.gain.setValueAtTime(0, at);
+    volume.gain.linearRampToValueAtTime(1, at + FADE_S);
+    volume.gain.setValueAtTime(1, end - FADE_S);
+    volume.gain.linearRampToValueAtTime(0, end);
+    source.start(at, from, to - from);
+    await within(ended, (to - from) * 1000 + 1000);
+  } finally {
+    signal.removeEventListener("abort", done);
+    await ctx.close().catch(() => {});
+  }
+}
+
+/**
+ * Plays a part of a recording with the mic off, in an audio session of its own: out loud whatever the last take left
+ * the session as, with other apps' audio paused meanwhile. It waits for the last mic's release, refuses to play while a
+ * mic is on, and a mic that starts ends it first, so no mic of the app ever hears it.
+ */
+export async function playAlone(part: Part, signal: AbortSignal): Promise<void> {
+  const ctl = new AbortController();
+  const cut = () => ctl.abort();
+  hush();
+  hush = cut;
+  signal.addEventListener("abort", cut);
+  if (signal.aborted) cut();
+  try {
+    await session.settled;
+    if (ctl.signal.aborted) return;
+    if (session.mic) throw new Error("The microphone is on");
+    session.owner++;
+    const played = (async () => {
+      const sub = AudioManager.addSystemEventListener("interruption", (e) => e.type === "began" && cut());
+      try {
+        AudioManager.setSystemOptions({ ios: { category: "playback", mode: "spokenAudio", options: [] } });
+        AudioManager.observeAudioInterruptions("gainTransient");
+        await AudioManager.setAudioSessionActivity(true);
+        await playPart(part, ctl.signal);
+      } finally {
+        sub?.remove();
+        AudioManager.observeAudioInterruptions(false);
+        await AudioManager.setAudioSessionActivity(false);
+      }
+    })();
+    session.settled = played.catch(() => {});
+    await played;
+  } finally {
+    signal.removeEventListener("abort", cut);
   }
 }

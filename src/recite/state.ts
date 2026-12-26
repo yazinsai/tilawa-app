@@ -6,9 +6,9 @@ export type ReciteStatus = "idle" | "loading" | "listening" | "paused" | "stoppi
 
 /**
  * Why a take paused: the mic was interrupted (a call, Siri, another app, or buffers that stopped arriving, which the
- * app can't always tell apart), or the app left the foreground.
+ * app can't always tell apart), the app left the foreground, or a qari is saying a word from a mistake's sheet.
  */
-export type PauseReason = "interrupted" | "background";
+export type PauseReason = "interrupted" | "background" | "qari";
 
 /**
  * A checker finding at word `g`: a memorization mistake, or with Pronunciation Mode on, a pronunciation note (its

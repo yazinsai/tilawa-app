@@ -6,6 +6,7 @@ import { RecordingNotificationManager } from "react-native-audio-api";
 import { addTime, markPages, recordMemorization, setLastRead } from "../progress";
 import { quran } from "../quran/data";
 import { consentFor, reportsAvailable, submit } from "../reports";
+import { connectTake, hearInHold } from "../qari";
 import { beep, chime } from "../recite/chime";
 import { onLevel } from "../recite/level";
 import { stalled, VOICE } from "../recite/prompt";
@@ -77,14 +78,19 @@ reciteStore.subscribe(() => {
   );
 });
 
-// Teacher mode: a new hold at a wrong word first plays the reader's attempt back, then listens for the retry.
+// A word played from a sheet pauses a take that is listening, and carries it on after (src/qari).
+connectTake({ pause: () => pauseTake("qari"), resume: resumeTake });
+
+// Teacher mode: a new hold at a wrong word first plays the reader's attempt back, then listens for the retry. With "Qari
+// after my attempt" on, a qari says the word in between, except for an added word: there is no word to say.
 let played: string | undefined;
 reciteStore.subscribe(() => {
-  const { hold } = reciteStore.get();
+  const { hold, mistakes } = reciteStore.get();
   if (hold?.phase !== "play" || hold.id === played) return;
-  const { id } = hold;
+  const { id, g } = hold;
   played = id;
-  playAttempt(id)
+  const qari = getSettings().teacherQari && mistakes.get(id)?.errorClass !== "added_word";
+  playAttempt(id, qari ? () => hearInHold(id, g) : undefined)
     .catch((e) => __DEV__ && console.warn("[tilawa] playback", e))
     .finally(() => reciteStore.dispatch({ type: "heard", id }));
 });

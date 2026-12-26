@@ -15,7 +15,7 @@ const TONE_MS = 150;
 const BEEP_MS = 90;
 const BEEP_GAP_MS = 70;
 /** After a sound ends, how long the mic's audio stays silence: the output's latency, the room's echo, and a buffer in flight. */
-const TAIL_MS = 300;
+export const TAIL_MS = 300;
 /** How long after a chime the mic's audio is silence. */
 export const QUIET_MS = TONE_MS + TAIL_MS;
 /** How long after a beep beep the mic's audio is silence. */

@@ -15,6 +15,7 @@ import { Press } from "../ui/Press";
 import { Sheet, SheetButton, useLast } from "../ui/Sheet";
 import { fonts, radius, type as typeScale, useColors } from "../ui/theme";
 import { NoteBody, NotesSummary, usePronunciationSummary } from "./pronunciation";
+import { HearQari } from "./qari";
 import type { TakeSummary } from "./session";
 
 /** The segmented control's inner padding. */
@@ -38,6 +39,7 @@ export function MistakeSheet({ mistake, onClose, onDispute }: { mistake: Mistake
           <Text style={[styles.word, { color: c.ink }]}>{word}</Text>
         </View>
       )}
+      {shown ? <HearQari g={shown.g} open={!!mistake} /> : null}
       <SheetButton label={t.notAMistake} onPress={() => mistake && onDispute(mistake)} tone="checker" />
       <SheetButton label={t.close} onPress={onClose} />
     </Sheet>

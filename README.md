@@ -25,7 +25,7 @@
 
 I built Tilawa as the reference app for [`@tilawa/core`](https://github.com/yazinsai/tilawa) and put it here so you don't have to start from zero. Fork the whole app, or copy the recitation part into one you already have. The slow parts are done: getting ONNX Runtime to build on both platforms, clean microphone audio, phone calls mid-recitation, and moving from one surah to the next.
 
-Everything runs offline. Audio stays on the phone unless the reader chooses to send a report.
+Everything runs offline, except hearing a qari say a word, which downloads that āyah from Quran.com. Audio stays on the phone unless the reader chooses to send a report.
 
 ## Run the app
 
