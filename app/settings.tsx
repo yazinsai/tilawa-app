@@ -65,6 +65,11 @@ export default function Settings() {
             onChange={(mode) => setSettings({ mode })}
           />
         </Card>
+        <Card>
+          <Toggle label={t.missedWords} help={t.missedWordsHelp} value={s.missed} onChange={(missed) => setSettings({ missed })} />
+          <Divider />
+          <Toggle label={t.missedInHide} help={t.missedInHideHelp} value={s.missed && s.missedInHide} disabled={!s.missed} onChange={(missedInHide) => setSettings({ missedInHide })} />
+        </Card>
       </Section>
       <Card>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.row}>

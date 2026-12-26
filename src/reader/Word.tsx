@@ -8,6 +8,8 @@ import { W } from "../recite/state";
 import { motion } from "../ui/motion";
 import { CLEAR, fonts } from "../ui/theme";
 import { follow, reveal } from "./follow";
+import { MissedMark } from "./missed";
+import type { Level } from "../progress/recall";
 import type { Palette } from "../ui/theme";
 
 export type WordProps = {
@@ -22,6 +24,9 @@ export type WordProps = {
   hiddenMistake?: string;
   /** What a screen reader adds to a word carrying a pronunciation note. */
   noteHint?: string;
+  /** How strongly to mark a word missed in earlier sessions, and what a screen reader adds to it. */
+  missed?: Level;
+  missedHint?: string;
   /** Index in its line, for `onWidth`. */
   i?: number;
   onWidth?: (i: number, width: number) => void;
@@ -47,7 +52,7 @@ const GUARD_WIDTH = 2 * 0.208 * GUARD_SCALE;
 const INK_HEIGHT = 2.7;
 
 /** One layout token. It subscribes to its own `g` only, so a position change re-renders a handful of words. */
-export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, onMistake, hiddenMistake, noteHint, i = 0, onWidth }: WordProps) {
+export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, onMistake, hiddenMistake, noteHint, missed, missedHint, i = 0, onWidth }: WordProps) {
   const f = useWordFlags(g, marker);
   const hidden = (f & W.hidden) !== 0;
   // A word hide mode uncovers for its mistake shows in the checker colour, so it reads as missed rather than recited.
@@ -55,6 +60,8 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
   const note = (f & W.note) !== 0;
   // A memorization mistake or a pronunciation note: either one opens its sheet.
   const mistake = (f & (W.mistake | W.note)) !== 0;
+  // A word missed in earlier sessions opens its history, but not while it is hidden: that would show it.
+  const opens = mistake || (!!missed && !hidden);
   // A hidden word keeps its place on the line but leaves the accessibility tree, unless it carries a mistake to open.
   const unreachable = hidden && !mistake;
   const current = (f & W.current) !== 0;
@@ -83,6 +90,7 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
       importantForAccessibility={unreachable ? "no-hide-descendants" : "auto"}
       style={{ paddingHorizontal: pad }}
     >
+      {missed ? <MissedMark level={missed} color={c.missed} /> : null}
       {current ? (
         <Animated.View
           pointerEvents="none"
@@ -95,10 +103,10 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.box, styles.pointed, { borderColor: note ? c.note : c.checker }]} />
       ) : null}
       <Animated.Text
-        onPress={mistake && onMistake ? () => onMistake(g) : undefined}
-        accessibilityRole={mistake ? "button" : undefined}
+        onPress={opens && onMistake ? () => onMistake(g) : undefined}
+        accessibilityRole={opens ? "button" : undefined}
         accessibilityLabel={mistake && hidden ? hiddenMistake : android ? text : undefined}
-        accessibilityHint={note ? noteHint : undefined}
+        accessibilityHint={note ? noteHint : opens && !mistake ? missedHint : undefined}
         style={[
           styles.text,
           {

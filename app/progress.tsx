@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { days, heatmap, khatmaPages, lastDays, lastRead, PAGES, startNewKhatma, useProgressVersion } from "../src/progress";
 import type { Heat } from "../src/progress";
+import { Repeats } from "../src/progress/Repeats";
 import { quran } from "../src/quran/data";
 import { openPage } from "../src/reader/nav";
 import { useI18n } from "../src/ui/i18n";
@@ -177,6 +178,10 @@ export default function Progress() {
           ))}
         </View>
         <Text style={[ts.small, { color: c.muted }]}>{t.heatHint}</Text>
+      </Section>
+
+      <Section title={t.repeats}>
+        <Repeats />
       </Section>
     </Screen>
   );

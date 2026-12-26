@@ -1,5 +1,5 @@
 import type { CheckerEvent } from "@tilawa/core";
-import { initialState, nextMark, pageResults, recitedSpans, reduce, summary, W, wordFlags } from "../state";
+import { initialState, nextMark, pageResults, recall, recitedSpans, reduce, summary, W, wordFlags } from "../state";
 import type { ReciteAction, ReciteState } from "../state";
 
 const run = (actions: ReciteAction[], from: ReciteState = initialState) => actions.reduce(reduce, from);
@@ -503,6 +503,44 @@ describe("teacher mode", () => {
     expect(s.current).toBe(14);
     expect(s.hold).toMatchObject({ retry: true, at: 12 });
     expect(reduce(s, lock(14, 10)).hold).toBeUndefined();
+  });
+});
+
+describe("what a take says about the reader's memory", () => {
+  const hidden: ReciteAction[] = [{ type: "hide", on: true }, { type: "start", at: 0 }, { type: "locked", g: 3, from: 0 }];
+  const found = (id: string, g: number, extra: Partial<CheckerEvent> = {}): ReciteAction => ({ type: "checker", sessionId: "s", event: checker(id, "confirmed", extra), g });
+  /** Every skip here is three words long. */
+  const results = (actions: ReciteAction[], from?: ReciteState) => recall(run(actions, from), (g) => g + 2);
+
+  test("the words said are right but for the missed ones, and a skip covers its whole passage", () => {
+    expect(results([...hidden, found("a", 1), found("b", 4, { errorClass: "skipped_passage" }), { type: "locked", g: 7 }])).toEqual({
+      right: [0, 2, 3, 7],
+      missed: [{ from: 1, to: 1, error: "wrong_word" }, { from: 4, to: 6, error: "skipped_passage" }],
+    });
+  });
+
+  test("nothing recited or found with the text visible counts, on either side of hide mode", () => {
+    const seen = run([{ type: "hide", on: false }, { type: "start", at: 0 }, { type: "locked", g: 3, from: 0 }, found("a", 2)]);
+    expect(recall(seen, (g) => g)).toEqual({ right: [], missed: [] });
+    const both = run([{ type: "hide", on: true }, { type: "locked", g: 5 }, found("b", 5), { type: "hide", on: false }, { type: "locked", g: 7 }, found("b", 5), found("c", 7)], seen);
+    expect(recall(both, (g) => g)).toEqual({ right: [4], missed: [{ from: 5, to: 5, error: "wrong_word" }] });
+  });
+
+  test("a disputed mistake, one taken back and a pronunciation note leave the word right", () => {
+    const s = run([...hidden, found("a", 1), { type: "dispute", id: "s:a" }, found("b", 2), found("n", 3, { errorClass: "ghunna" })]);
+    const back = reduce(s, { type: "checker", sessionId: "s", event: checker("b", "resolved"), g: 2 });
+    expect(recall(back, (g) => g)).toEqual({ right: [0, 1, 2, 3], missed: [] });
+  });
+
+  test("a word shown as a hint is neither right nor missed", () => {
+    expect(results([...hidden, { type: "hint", from: 4, last: 100 }, { type: "locked", g: 5 }]).right).toEqual([0, 1, 2, 3, 5]);
+  });
+
+  test("saying the word right after all, in the same take, doesn't undo the miss", () => {
+    const s = run([{ type: "hide", on: true }, { type: "start", at: 0, teacher: true }, { type: "listening" }, { type: "locked", g: 3, from: 0 }, found("a", 4)]);
+    const retried = run([{ type: "locked", g: 5, from: 4 }, { type: "locked", g: 6, from: 4 }], reduce(s, { type: "locked", g: 2 }));
+    expect(retried.hold).toBeUndefined();
+    expect(recall(retried, (g) => g)).toEqual({ right: [0, 1, 2, 3, 5, 6], missed: [{ from: 4, to: 4, error: "wrong_word" }] });
   });
 });
 

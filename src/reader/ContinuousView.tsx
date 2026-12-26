@@ -15,6 +15,7 @@ import type { Palette } from "../ui/theme";
 import { Basmala, SurahHeader, Tokens } from "./lines";
 import type { Ink } from "./lines";
 import { inView, offsetOf, setFollower, setRevealer } from "./follow";
+import { useMissed } from "./missed";
 import type { Frame, PagerHandle } from "./PageView";
 
 const GROW = 4;
@@ -100,8 +101,8 @@ export const ContinuousView = memo(
     });
     const { t } = useI18n();
     const ink: Ink = useMemo(
-      () => ({ size, lineHeight: size * 2.15, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint }),
-      [size, c, onMistake, t.hiddenMistake, t.noteHint],
+      () => ({ size, lineHeight: size * 2.15, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint, missedHint: t.missedHint }),
+      [size, c, onMistake, t.hiddenMistake, t.noteHint, t.missedHint],
     );
     const data = useMemo(() => pagesIn(range), [range]);
     const renderItem = useCallback(({ item }: { item: number }) => <ContinuousPage page={item} ink={ink} onTap={onTap} />, [ink, onTap]);
@@ -137,6 +138,7 @@ export const ContinuousView = memo(
 
 const ContinuousPage = memo(function ContinuousPage({ page, ink, onTap }: { page: number; ink: Ink; onTap: () => void }) {
   const { c, size } = ink;
+  const missed = useMissed(page);
   return (
     <Pressable onPress={onTap} style={styles.page} accessible={false}>
       <View style={styles.mark}>
@@ -151,7 +153,7 @@ const ContinuousPage = memo(function ContinuousPage({ page, ink, onTap }: { page
           <Basmala key={i} size={size} height={size * 2.3} c={c} />
         ) : (
           <View key={i} style={[styles.flow, { columnGap: size * 0.12 }]}>
-            <Tokens tokens={b.tokens} ink={ink} />
+            <Tokens tokens={b.tokens} ink={ink} missed={missed} />
           </View>
         ),
       )}

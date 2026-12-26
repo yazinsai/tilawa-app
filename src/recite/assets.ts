@@ -44,6 +44,9 @@ export const storage = (): NativeModelStorage => ({
   keys: async () => keysIn(root),
 });
 
+/** An installed file's text, read at once. */
+export const readText = (key: string) => fileOf(key).textSync();
+
 /** onnxruntime-react-native strips `file://` itself, but not percent-escapes (the model key holds an `@`). */
 export const pathOf = (key: string) => decodeURI(fileOf(key).uri);
 

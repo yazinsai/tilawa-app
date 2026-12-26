@@ -6,6 +6,7 @@ import { rise, sink } from "../src/ui/motion";
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import { lastRead, toggleBookmark, useBookmarked } from "../src/progress";
 import { useReadingTime } from "../src/progress/reading";
+import { anyMarked, pageLevels } from "../src/progress/recall";
 import { quran } from "../src/quran/data";
 import { BottomBar, TOP_BAR, TopBar } from "../src/reader/Chrome";
 import { ContinuousView } from "../src/reader/ContinuousView";
@@ -13,7 +14,8 @@ import { DebugPanel } from "../src/reader/DebugPanel";
 import { holdPhrase, neverFound, placeOf, slotOf } from "../src/reader/feedback";
 import { PageView } from "../src/reader/PageView";
 import type { PagerHandle } from "../src/reader/PageView";
-import { DEV_CLIPS, resumeRecitation, startRecitation, stopRecitation } from "../src/reader/session";
+import { MissedSheet } from "../src/reader/missed";
+import { DEV_CLIPS, disputeMiss, resumeRecitation, startRecitation, stopRecitation } from "../src/reader/session";
 import type { TakeSummary } from "../src/reader/session";
 import { DisplaySheet, MistakeSheet, SummarySheet } from "../src/reader/sheets";
 import { reportsAvailable } from "../src/reports";
@@ -31,6 +33,8 @@ import { fonts, type as typeScale, useColors } from "../src/ui/theme";
 /** One sheet at a time. */
 type SheetState =
   | { kind: "mistake"; mistake: Mistake }
+  /** A word missed in earlier sessions. */
+  | { kind: "missed"; g: number }
   | { kind: "summary"; summary: TakeSummary }
   | { kind: "display" }
   | { kind: "report"; target: ReportTarget }
@@ -172,14 +176,14 @@ export default function Reader() {
   const wordTap = useRef(0);
   const openMistake = useCallback((g: number) => {
     const m = mistakeAt(reciteStore.get(), g);
-    if (!m) return;
+    if (!m && !pageLevels(quran.pageOfG(g)).has(g)) return;
     wordTap.current = Date.now();
-    setSheet({ kind: "mistake", mistake: m });
+    setSheet(m ? { kind: "mistake", mistake: m } : { kind: "missed", g });
   }, []);
   const toggleChrome = useCallback(() => {
     setNotFound(false);
     // When there are no marked mistakes on screen, toggle immediately with zero timer delay.
-    if (reciteStore.get().mistakes.size === 0) return setChrome((v) => !v);
+    if (reciteStore.get().mistakes.size === 0 && !anyMarked()) return setChrome((v) => !v);
     setTimeout(() => {
       if (Date.now() - wordTap.current < 400) return;
       setChrome((v) => !v);
@@ -412,6 +416,7 @@ export default function Reader() {
           setSheet({ kind: "report", target: { kind: "dispute", mistakeId: m.id } });
         }}
       />
+      <MissedSheet g={sheet?.kind === "missed" ? sheet.g : null} onClose={() => setSheet(null)} onDispute={(r) => disputeMiss(r.at, r.finding!)} />
       <SummarySheet
         summary={sheet?.kind === "summary" ? sheet.summary : null}
         onClose={closeSheet}

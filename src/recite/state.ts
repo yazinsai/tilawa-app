@@ -29,6 +29,8 @@ export type Mistake = {
   observed?: string;
   madd?: CheckerEvent["madd"];
   timeMs: number;
+  /** Hide mode was on when it was first found: it counts in the mistake history. */
+  fromMemory?: boolean;
 };
 
 /** A skip: the reader jumped ahead past one or more words. */
@@ -56,6 +58,8 @@ export type ReciteState = {
   tracker?: TrackerState;
   /** g's passed by the tracker this session. */
   said: Set<number>;
+  /** Those of them said while hide mode was on: recited from memory. */
+  recalled: Set<number>;
   hints: Set<number>;
   /** Keyed by `Mistake.id`. */
   mistakes: Map<string, Mistake>;
@@ -115,6 +119,7 @@ export const initialState: ReciteState = {
   hide: false,
   pronunciation: false,
   said: new Set(),
+  recalled: new Set(),
   hints: new Set(),
   mistakes: new Map(),
   disputed: new Set(),
@@ -173,6 +178,12 @@ function retried(h: Hold, g: number, from?: number): Hold | undefined {
   return g >= h.g + PAST ? undefined : { ...h, at: g };
 }
 
+/** Marks words said, and with hide mode on, recited from memory. */
+const say = (s: ReciteState, words: number[]) => ({
+  said: new Set([...s.said, ...words]),
+  ...(s.hide && { recalled: new Set([...s.recalled, ...words]) }),
+});
+
 /** The state after a locked position, as follow-along and hide mode see it. */
 function moved(s: ReciteState, a: { g: number; from?: number }): ReciteState {
   if (a.g === s.current) return s;
@@ -182,7 +193,7 @@ function moved(s: ReciteState, a: { g: number; from?: number }): ReciteState {
     if (run?.[1] === a.g) return s;
     if (!run || a.g < run[1] || a.g - run[1] > WALK) return { ...s, ahead: [a.g, a.g] };
     if (a.g - run[0] < AHEAD) return { ...s, ahead: [run[0], a.g] };
-    return { ...s, current: a.g, ahead: undefined, said: new Set([...s.said, ...range(run[0], a.g)]) };
+    return { ...s, current: a.g, ahead: undefined, ...say(s, range(run[0], a.g)) };
   }
   const prev = s.current;
   const walked =
@@ -191,7 +202,7 @@ function moved(s: ReciteState, a: { g: number; from?: number }): ReciteState {
       : prev === undefined && a.from !== undefined && a.from <= a.g && a.g - a.from <= SPAN
         ? range(a.from, a.g)
         : [a.g];
-  return { ...s, current: a.g, ahead: undefined, said: new Set([...s.said, ...walked]) };
+  return { ...s, current: a.g, ahead: undefined, ...say(s, walked) };
 }
 
 /** Ends the hold without a correct retry: its mistake joins the review list. */
@@ -234,7 +245,7 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
       const m: Mistake | undefined =
         state === "uncertain"
           ? undefined
-          : { id, sessionId, checkerId: e.id, g, state, errorClass: e.errorClass, expected: e.expected, observed: e.observed, madd: e.madd, timeMs: e.timeMs };
+          : { id, sessionId, checkerId: e.id, g, state, errorClass: e.errorClass, expected: e.expected, observed: e.observed, madd: e.madd, timeMs: e.timeMs, fromMemory: was ? was.fromMemory : s.hide };
       if (m) mistakes.set(id, m);
       else mistakes.delete(id);
       // The reader hears of each new mistake or v5 pronunciation finding once, when it first shows (an owed word later
@@ -380,4 +391,21 @@ export function pageResults(s: ReciteState, pageOfG: (g: number) => number) {
   for (const g of s.said) at(g).words++;
   for (const m of mistakesOf(s)) at(m.g).mistakes++;
   return [...byPage.values()].sort((a, b) => a.page - b.page);
+}
+
+/** Words from `from` to `to` missed the same way: one finding, which for a skip covers every word skipped. */
+export type Missed = { from: number; to: number; error: ErrorClass };
+
+/**
+ * What a take says about the reader's memory of each word, for the mistake history: only what was recited, or found,
+ * while hide mode was on. A missed word stays missed even if it was then said right (a correction, a Teacher mode
+ * retry), and a word shown as a hint is neither: the reader read it. `endOf` gives the last word of a skip from its
+ * first word and the phonemes expected.
+ */
+export function recall(s: ReciteState, endOf: (g: number, expected?: string) => number): { right: number[]; missed: Missed[] } {
+  const missed = mistakesOf(s)
+    .filter((m) => m.fromMemory)
+    .map((m) => ({ from: m.g, to: isSkip(m.errorClass) ? endOf(m.g, m.expected) : m.g, error: m.errorClass }));
+  const wrong = new Set(missed.flatMap((m) => range(m.from, m.to)));
+  return { right: [...s.recalled].filter((g) => !wrong.has(g) && !s.hints.has(g)).sort((a, b) => a - b), missed };
 }

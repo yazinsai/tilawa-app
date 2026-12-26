@@ -4,13 +4,15 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { AppState, Platform } from "react-native";
 import { RecordingNotificationManager } from "react-native-audio-api";
 import { addTime, markPages, recordMemorization, setLastRead } from "../progress";
+import { forgetMiss, saveRecall } from "../progress/recall";
 import { quran } from "../quran/data";
 import { consentFor, reportsAvailable, submit } from "../reports";
 import { beep, chime } from "../recite/chime";
 import { onLevel } from "../recite/level";
 import { stalled, VOICE } from "../recite/prompt";
 import { isPronunciation, sessionPolicyForLevel } from "../recite/pronunciation";
-import { isSkip, pageResults, recitedSpans, summary } from "../recite/state";
+import { endOfPassage } from "../recite/reference";
+import { isSkip, pageResults, recall, recitedSpans, summary } from "../recite/state";
 import type { ReciteState } from "../recite/state";
 import { reciteStore } from "../recite/store";
 import { cutReport, pauseTake, playAttempt, resumeTake, startTake, stopTake } from "../recite/take";
@@ -207,4 +209,27 @@ function record(s: ReciteState, result: TakeSummary) {
   const last = Math.max(-1, ...s.said);
   if (last >= 0) setLastRead(quran.pageOfG(last));
   if (s.hide) recordMemorization(pageResults(s, quran.pageOfG));
+  recordRecall(s);
+}
+
+/** The mistake history's key for a take: when it started. */
+const takeAt = (s: ReciteState) => recitedSpans(s, 0)[0]?.[0];
+let recorded: ReciteState["disputed"] | undefined;
+function recordRecall(s: ReciteState) {
+  recorded = s.disputed;
+  saveRecall(takeAt(s), recall(s, endOfPassage));
+}
+// A mistake disputed after Stop (from the summary, or on the page) comes out of the history too.
+reciteStore.subscribe(() => {
+  const s = reciteStore.get();
+  if (s.status !== "idle") recorded = undefined;
+  else if (recorded && s.disputed !== recorded) recordRecall(s);
+});
+
+/** "That wasn't a mistake", said of one in the history. One from the last take comes off the page as well, with any other found at its word. */
+export function disputeMiss(at: number, finding: number) {
+  const s = reciteStore.get();
+  const live = at === takeAt(s) ? [...s.mistakes.values()].filter((m) => m.g === finding && !s.disputed.has(m.id) && !isPronunciation(m.errorClass)) : [];
+  for (const { id } of live) reciteStore.dispatch({ type: "dispute", id });
+  if (!live.length) forgetMiss(at, finding);
 }

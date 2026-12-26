@@ -7,7 +7,7 @@
 | `src/recite/` | The recitation module, and the only code that starts the SDK. Engine, microphone, sessions, state |
 | `src/quran/` | Lookups between the SDK's word positions, pages and display text |
 | `src/reader/` | The Mushaf page, continuous scroll, word highlighting, mistake sheets |
-| `src/progress/` | Reading history and memorization results, in SQLite |
+| `src/progress/` | Reading history, memorization results and the words missed in hide mode, in SQLite |
 | `src/reports/` | Opt-in problem reports |
 | `src/ui/`, `src/welcome/` | Theme, English and Arabic strings, onboarding |
 | `app/` | Screens (expo-router) |
@@ -23,6 +23,7 @@ Inside `src/recite/`:
 | `audio.ts` | 16 kHz mono microphone audio, calls and interruptions |
 | `take.ts` | One recitation: start, pause, resume, stop, moving from one surah to the next |
 | `events.ts`, `state.ts`, `store.ts` | SDK events reduced into one state, with React hooks |
+| `reference.ts` | Where a skipped passage ends |
 | `pronunciation.ts` | The checks offered in Settings, mapped to the SDK's classes |
 | `tape.ts` | The last five minutes of audio, in memory, for reports |
 

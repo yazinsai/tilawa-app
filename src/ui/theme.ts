@@ -32,6 +32,8 @@ export const palettes = {
     /** Pronunciation notes: a teal, apart from the checker, the gold and the blue. */
     note: "#0F6B66",
     noteWash: "rgba(15,107,102,0.10)",
+    /** Behind a word missed in earlier sessions: a plum, apart from the current word's gold and the marks under a word. */
+    missed: "rgba(126,58,164,0.20)",
     gold: "#A1680F",
     sheet: "#F7F2E7",
     /** A surface that sits above the paper or the sheet: a grouped card, the selected segment. */
@@ -58,6 +60,7 @@ export const palettes = {
     checker: "#E08299",
     note: "#74C9C0",
     noteWash: "rgba(116,201,192,0.13)",
+    missed: "rgba(190,132,230,0.32)",
     gold: "#D9A441",
     sheet: "#14151B",
     raised: "#20222B",

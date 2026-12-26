@@ -2,12 +2,14 @@
 import type { CheckerEvent } from "@tilawa/core";
 import { notificationAsync } from "expo-haptics";
 import { days } from "../../progress";
+import { pageHistory, pageLevels } from "../../progress/recall";
+import { quran } from "../../quran/data";
 import { beep, chime } from "../../recite/chime";
 import { reciteStore } from "../../recite/store";
 import { setSettings } from "../../ui/settings";
 import { startTake } from "../../recite/take";
 import { GROUP_CLASSES } from "../../recite/pronunciation";
-import { startRecitation, stopRecitation } from "../session";
+import { disputeMiss, startRecitation, stopRecitation } from "../session";
 
 jest.mock("expo-haptics", () => ({ notificationAsync: jest.fn(async () => {}), NotificationFeedbackType: { Error: "error" } }));
 jest.mock("expo-keep-awake", () => ({ activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: () => {} }));
@@ -18,6 +20,8 @@ jest.mock("../../recite/take", () => ({
   stopTake: async () => (require("../../recite/store") as typeof import("../../recite/store")).reciteStore.dispatch({ type: "stopped" }),
   playAttempt: async () => {},
 }));
+// Al-Baqarah 3 is nine words: any skip here is that long.
+jest.mock("../../recite/reference", () => ({ endOfPassage: (g: number) => g + 8 }));
 jest.mock("../../recite/chime", () => ({ beep: jest.fn(), chime: jest.fn() }));
 
 const TZ = process.env.TZ;
@@ -80,4 +84,68 @@ test.each([
   setSettings({ checkingLevel, contributor: "test" });
   await startRecitation(1);
   expect(startTake).toHaveBeenLastCalledWith(expect.objectContaining({ policy }));
+});
+
+describe("the mistake history", () => {
+  const { g0 } = quran.ayahAt(2, 3)!;
+  const skip = (state: CheckerEvent["state"] = "confirmed"): CheckerEvent => ({ type: "checker", v: 1, id: "1", timeMs: 0, state, errorClass: "skipped_passage", location: { surah: 2, ayah: 3, word: 1 }, confidence: 1 });
+  /** Al-Baqarah from āyah 2 into āyah 4, with āyah 3 skipped or not. */
+  const take = async (at: number, { hide = true, skipped = true } = {}) => {
+    reciteStore.dispatch({ type: "hide", on: hide });
+    reciteStore.dispatch({ type: "start", at });
+    reciteStore.dispatch({ type: "listening" });
+    reciteStore.dispatch({ type: "locked", g: g0 - 1, from: g0 - 4 });
+    if (skipped) reciteStore.dispatch({ type: "checker", sessionId: `${at}`, event: skip(), g: g0 });
+    for (let g = skipped ? g0 + 9 : g0; g < g0 + 16; g++) reciteStore.dispatch({ type: "locked", g });
+    await stopRecitation();
+  };
+  const marked = () => [...pageLevels(2)];
+  const ayah = (level: number) => Array.from({ length: 9 }, (_, i) => [g0 + i, level]);
+
+  test("a skipped āyah is marked whole, more after a second session, and clears once it is recited right", async () => {
+    await take(1, { hide: false });
+    expect(marked()).toEqual([]);
+    await take(2);
+    expect(marked()).toEqual(ayah(2));
+    await take(3);
+    expect(marked()).toEqual(ayah(3));
+    const levels = [];
+    for (let at = 4; marked().length; at++) {
+      await take(at, { skipped: false });
+      levels.push(marked()[0]?.[1] ?? 0);
+    }
+    expect(levels).toEqual([2, 1, 1, 1, 0]);
+  });
+
+  test("a skip whose first word was also heard wrong is marked whole, and one tap takes both out", async () => {
+    reciteStore.dispatch({ type: "hide", on: true });
+    reciteStore.dispatch({ type: "start", at: 10 });
+    reciteStore.dispatch({ type: "listening" });
+    reciteStore.dispatch({ type: "locked", g: g0, from: g0 - 4 });
+    reciteStore.dispatch({ type: "checker", sessionId: "10", event: { ...skip(), id: "0", errorClass: "wrong_word" }, g: g0 });
+    reciteStore.dispatch({ type: "checker", sessionId: "10", event: skip(), g: g0 });
+    reciteStore.dispatch({ type: "locked", g: g0 + 9 });
+    await stopRecitation();
+    expect(marked()).toEqual(ayah(2));
+    disputeMiss(10, g0);
+    expect(marked()).toEqual([]);
+    expect(reciteStore.get().disputed).toEqual(new Set(["10:0", "10:1"]));
+  });
+
+  test("a mistake disputed after Stop comes out of the history, from its card or from the history itself", async () => {
+    await take(20);
+    expect(marked()).toEqual(ayah(2));
+    reciteStore.dispatch({ type: "dispute", id: "20:1" });
+    expect(marked()).toEqual([]);
+    await take(21);
+    // From a word in the middle of the passage: the mark under its first word goes too.
+    const { at, finding } = pageHistory(2).get(g0 + 4)![0];
+    disputeMiss(at, finding!);
+    expect(marked()).toEqual([]);
+    expect(reciteStore.get().disputed).toEqual(new Set(["21:1"]));
+    await take(22);
+    await take(23, { skipped: false });
+    disputeMiss(22, g0);
+    expect(marked()).toEqual([]);
+  });
 });

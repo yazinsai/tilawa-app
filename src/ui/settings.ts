@@ -37,11 +37,15 @@ export type Settings = {
   prompt: boolean;
   /** Teacher mode: hold the reader at each memorization mistake until they say it right or skip it. */
   teacher: boolean;
+  /** Mark the words missed in earlier hide-mode sessions on the page. */
+  missed: boolean;
+  /** Mark them in hide mode too, where the mark gives away which words are hard. */
+  missedInHide: boolean;
   /** Debug view: show the listener's phonemes, the tracker and the checker live while reciting. Applies from the next take. */
   debug: boolean;
 };
 
-const DEFAULTS: Settings = { theme: "system", lang: "system", mode: "page", fontSize: 28, share: "unasked", contributor: "", khatma: 1, lastPage: 0, background: false, onboarded: false, reportsNotBefore: 0, ...applyCheckingLevel("normal"), alerts: true, sound: false, prompt: true, teacher: false, debug: false };
+const DEFAULTS: Settings = { theme: "system", lang: "system", mode: "page", fontSize: 28, share: "unasked", contributor: "", khatma: 1, lastPage: 0, background: false, onboarded: false, reportsNotBefore: 0, ...applyCheckingLevel("normal"), alerts: true, sound: false, prompt: true, teacher: false, missed: true, missedInHide: false, debug: false };
 
 function load(): Settings {
   const rows = db.getAllSync<{ key: string; value: string }>("SELECT key, value FROM settings");
