@@ -50,7 +50,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
 /** `onGone` fires once the sheet has slid away and its modal is down. */
 function SheetModal({ visible, onClose, onGone, title, children }: { visible: boolean; onClose: () => void; onGone: () => void; title?: string; children: ReactNode }) {
   const { c } = useColors();
-  const { rtl } = useI18n();
+  const { t, rtl } = useI18n();
   const insets = useSafeAreaInsets();
   const open = useSharedValue(0);
   const drag = useSharedValue(0);
@@ -90,7 +90,7 @@ function SheetModal({ visible, onClose, onGone, title, children }: { visible: bo
     <Modal visible={!exited} transparent animationType="none" onRequestClose={onClose} onDismiss={onGone} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={styles.root} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }, scrim]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.close} accessibilityRole="button" />
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View

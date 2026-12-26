@@ -9,7 +9,7 @@
 | `src/reader/` | The Mushaf page, continuous scroll, word highlighting, mistake sheets |
 | `src/progress/` | Reading history and memorization results, in SQLite |
 | `src/reports/` | Opt-in problem reports |
-| `src/ui/`, `src/welcome/` | Theme, English and Arabic strings, onboarding |
+| `src/ui/`, `src/welcome/` | Theme, English, Arabic and French strings, onboarding |
 | `app/` | Screens (expo-router) |
 | `plugins/` | Expo config plugin that makes ONNX Runtime build on iOS and Android |
 | `tools/` | Fetches the model and test clips, builds and checks the Quran data |

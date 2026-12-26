@@ -25,6 +25,7 @@ import type { AudioSource } from "./audio";
 import { loadEngine } from "./engine";
 import { debugStore, heardOf } from "./debug";
 import { actionOf } from "./events";
+import { RECITATION_ENDED } from "./state";
 import type { PauseReason, ReciteAction } from "./state";
 import { reciteStore } from "./store";
 import { createTape } from "./tape";
@@ -240,7 +241,7 @@ export function resumeTake(): Promise<void> {
     if (!t.hasSession) {
       t.close();
       move("fail");
-      reciteStore.dispatch({ type: "fail", error: "This recitation has ended. Start a new one." });
+      reciteStore.dispatch({ type: "fail", error: RECITATION_ENDED });
       return;
     }
     move("resume");

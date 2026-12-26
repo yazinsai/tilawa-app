@@ -20,7 +20,7 @@ import { reportsAvailable } from "../src/reports";
 import { ReportSheet, ShareAskSheet } from "../src/reports/ReportSheet";
 import type { ReportTarget } from "../src/reports/ReportSheet";
 import { groupOf, isPronunciation } from "../src/recite/pronunciation";
-import { isSkip, mistakeAt, nextMark } from "../src/recite/state";
+import { isSkip, mistakeAt, nextMark, RECITATION_ENDED } from "../src/recite/state";
 import type { MarkKind, Mistake } from "../src/recite/state";
 import { MIC_DENIED } from "../src/recite/audio";
 import { reciteStore, useRecite } from "../src/recite/store";
@@ -248,7 +248,7 @@ export default function Reader() {
             {status === "error"
               ? error === MIC_DENIED
                 ? t.micDenied
-                : t.reciteFailed(error ?? "")
+                : t.reciteFailed(error === RECITATION_ENDED ? t.recitationEnded : (error ?? ""))
               : status === "paused"
                 ? `${t.paused[paused ?? "interrupted"]} ${t.tapToResume}`
                 : t.loadingEngine}

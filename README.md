@@ -118,7 +118,7 @@ Tested on Expo SDK 58 / React Native 0.88.
 - **Teacher mode.** Stops at a missed word so the reader can try again.
 - **Background listening.** An opt-in setting that keeps following with the phone locked. On Android, pause and resume sit on the lock screen.
 - **Progress.** Reading history, khatma and a memorization heatmap, stored on the phone.
-- **English and Arabic**, right to left, in light and dark.
+- **English, Arabic and French** (Arabic right to left), in light and dark.
 
 ## Know the limits
 

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Tilawa",
+    "NSMicrophoneUsageDescription": "Tilawa écoute ta récitation sur cet appareil pour la suivre mot à mot. Le son ne quitte jamais ton téléphone, sauf si tu choisis d'envoyer un signalement."
+  }
+}

@@ -12,6 +12,7 @@ jest.mock("../../reports", () => ({ reportsAvailable: true, useSentReports: () =
 test.each([
   ["en", "More options", "Vibrate on mistakes", "Strict"],
   ["ar", "خيارات إضافية", "اهتزاز عند الخطأ", "دقيق"],
+  ["fr", "Plus d'options", "Vibrer à chaque faute", "Strict"],
 ] as const)("settings keeps secondary switches collapsed in %s", async (lang, more, vibrate, strict) => {
   setSettings({ lang, checkingLevel: "normal" });
   await render(<Settings />);

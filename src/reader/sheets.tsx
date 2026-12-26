@@ -58,16 +58,16 @@ export function SummarySheet({
 }) {
   const summary = useLast(live);
   const { c } = useColors();
-  const { t, rtl, num } = useI18n();
+  const { t, rtl, num, countLabel } = useI18n();
   const ts = typeScale(rtl);
   const pages = summary?.pages ?? [];
   const range = pages.length === 0 ? "—" : pages.length === 1 ? num(pages[0]) : `${num(pages[0])}–${num(pages[pages.length - 1])}`;
   const stats: [string, string, string, (() => void)?][] = summary
     ? [
-        [t.wordsRecited, num(summary.words), c.ink],
+        [countLabel("wordsRecited", summary.words), num(summary.words), c.ink],
         // Memorization mistakes only: pronunciation notes are counted below, apart.
-        [t.mistakes, num(summary.mistakes), summary.mistakes ? c.checker : c.ink, summary.mistakes ? () => onShow("mistake") : undefined],
-        [t.hints, num(summary.hints), c.ink],
+        [countLabel("mistakes", summary.mistakes), num(summary.mistakes), summary.mistakes ? c.checker : c.ink, summary.mistakes ? () => onShow("mistake") : undefined],
+        [countLabel("hints", summary.hints), num(summary.hints), c.ink],
         // Teacher mode: the mistakes skipped while held, only when there are some.
         ...(summary.review ? [[t.review, num(summary.review), c.checker, () => onShow("review")] as [string, string, string, () => void]] : []),
         [pages.length === 1 ? t.pageCovered : t.pagesCovered, range, c.ink],

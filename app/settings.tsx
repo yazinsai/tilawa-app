@@ -49,6 +49,7 @@ export default function Settings() {
               ["system", t.langSystem],
               ["en", "English"],
               ["ar", "العربية"],
+              ["fr", "Français"],
             ]}
             onChange={(lang) => {
               setSettings({ lang });
@@ -139,7 +140,7 @@ function SentRow({ report }: { report: SentReport }) {
         onPress: () => deleteSent(report.id).catch((e) => Alert.alert(t.deleteFailed(e instanceof Error ? e.message : String(e)))),
       },
     ]);
-  const when = num(new Date(report.at).toLocaleString(lang === "ar" ? "ar" : "en", { dateStyle: "medium", timeStyle: "short" }));
+  const when = num(new Date(report.at).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }));
   return (
     <View style={styles.row}>
       <View style={styles.grow}>

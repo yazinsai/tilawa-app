@@ -22,7 +22,7 @@ const heatColor = (h: Heat, c: Palette) => (h === "clean" ? c.accent : h === "fe
 
 /** A figure that counts up to its value in its own leaf component so ticks never re-render the screen or sqlite reads. */
 function KhatmaPct({ to, rtl }: { to: number; rtl: boolean }) {
-  const { num } = useI18n();
+  const { lang, num } = useI18n();
   const [n, setN] = useState(motion.reduced || to === 0 ? to : 0);
   useEffect(() => {
     if (motion.reduced || to === 0) return void setN(to);
@@ -39,7 +39,7 @@ function KhatmaPct({ to, rtl }: { to: number; rtl: boolean }) {
   return (
     <Text style={[typeScale(rtl).hero, styles.onSky]}>
       {num(motion.reduced ? to : n)}
-      {rtl ? "٪" : "%"}
+      {rtl ? "٪" : lang === "fr" ? "\u00a0%" : "%"}
     </Text>
   );
 }
@@ -90,7 +90,7 @@ export default function Progress() {
   const max = useMemo(() => Math.max(1, ...grid.map((d) => minutes((byDay.get(d)?.readMs ?? 0) + (byDay.get(d)?.reciteMs ?? 0)))), [grid, byDay]);
   const cell = Math.floor((width - 40 - (WEEKS - 1) * 4) / WEEKS);
   const p = byDay.get(picked);
-  const pickedLabel = num(new Date(`${picked}T12:00:00`).toLocaleDateString(lang === "ar" ? "ar" : "en", { weekday: "short", day: "numeric", month: "short" }));
+  const pickedLabel = num(new Date(`${picked}T12:00:00`).toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }));
 
   const label = 22;
   const hcell = Math.floor((width - 40 - label - LONGEST_JUZ * 2) / LONGEST_JUZ);
@@ -162,7 +162,7 @@ export default function Progress() {
           ))}
         </View>
         <Text style={[ts.small, { color: c.ink }]}>
-          {pickedLabel}: {t.minutesRead} {t.minutes(num(minutes(p?.readMs)))} · {t.minutesRecited} {t.minutes(num(minutes(p?.reciteMs)))}
+          {pickedLabel}{lang === "fr" ? "\u00a0: " : ": "}{t.minutesRead} {t.minutes(num(minutes(p?.readMs)))} · {t.minutesRecited} {t.minutes(num(minutes(p?.reciteMs)))}
         </Text>
       </Section>
 

@@ -10,6 +10,9 @@ export type ReciteStatus = "idle" | "loading" | "listening" | "paused" | "stoppi
  */
 export type PauseReason = "interrupted" | "background";
 
+/** The error of a paused take that can't be restarted; the reader shows it in its language. */
+export const RECITATION_ENDED = "This recitation has ended. Start a new one.";
+
 /**
  * A checker finding at word `g`: a memorization mistake, or with Pronunciation Mode on, a pronunciation note (its
  * `errorClass` says which). `state` follows suspected → confirmed | resolved; an `uncertain` one is dropped. A suspected

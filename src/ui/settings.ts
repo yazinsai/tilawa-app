@@ -7,7 +7,7 @@ export type { CheckingLevel };
 export type Settings = {
   checkingLevel: CheckingLevel;
   theme: "system" | "light" | "dark";
-  lang: "system" | "en" | "ar";
+  lang: "system" | "en" | "ar" | "fr";
   mode: "page" | "continuous";
   /** Continuous mode's Quran font size, pt. */
   fontSize: number;

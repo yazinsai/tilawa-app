@@ -120,7 +120,8 @@
         {
           "supportedLocales": [
             "en",
-            "ar"
+            "ar",
+            "fr"
           ]
         }
       ],
@@ -173,7 +174,8 @@
     },
     "locales": {
       "en": "./assets/locales/en.json",
-      "ar": "./assets/locales/ar.json"
+      "ar": "./assets/locales/ar.json",
+      "fr": "./assets/locales/fr.json"
     }
   }
 }

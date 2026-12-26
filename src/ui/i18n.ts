@@ -1,5 +1,6 @@
 import { getLocales } from "expo-localization";
 import { I18nManager } from "react-native";
+import { fr, frOne } from "./i18n.fr";
 import { getSettings, useSetting } from "./settings";
 import type { Settings } from "./settings";
 
@@ -63,6 +64,7 @@ const en = {
   notifResume: "Carry on",
   resumeReciting: "Carry on reciting",
   reciteFailed: (why: string) => `Recitation stopped: ${why}`,
+  recitationEnded: "This recitation has ended. Start a new one.",
   // Mistake sheet
   expected: "Expected",
   notAMistake: "That wasn't a mistake",
@@ -309,6 +311,9 @@ const en = {
 };
 
 export type Strings = typeof en;
+type DeepPartial<T> = T extends (...args: never[]) => unknown ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+/** A translation may leave strings out: those show in English. */
+export type Translation = DeepPartial<Strings>;
 
 const ar: Strings = {
   appName: "تلاوة",
@@ -369,6 +374,7 @@ const ar: Strings = {
   notifResume: "تابع",
   resumeReciting: "تابع التلاوة",
   reciteFailed: (why) => `توقفت التلاوة: ${why}`,
+  recitationEnded: "انتهت هذه التلاوة. ابدأ تلاوة جديدة.",
   expected: "المتوقع",
   notAMistake: "لم يكن هذا خطأ",
   mistakeClass: {
@@ -601,12 +607,23 @@ const ar: Strings = {
   version: (app, sdk) => `الإصدار ${app} · الحزمة ${sdk}`,
 };
 
-const STRINGS = { en, ar };
+/** `over` on top of `base`, key by key. */
+function withFallback<T extends object>(base: T, over: DeepPartial<NoInfer<T>>): T {
+  const out = { ...base } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(over as object))
+    out[key] = value && typeof value === "object" ? withFallback(out[key] as object, value) : value;
+  return out as T;
+}
+
+const STRINGS = { en, ar, fr: withFallback(en, fr) };
 
 export type Lang = keyof typeof STRINGS;
 
-export const langOf = (setting: Settings["lang"]): Lang =>
-  setting !== "system" ? setting : getLocales()[0]?.languageCode === "ar" ? "ar" : "en";
+export const langOf = (setting: Settings["lang"]): Lang => {
+  if (setting !== "system") return setting;
+  const code = getLocales()[0]?.languageCode;
+  return code === "ar" || code === "fr" ? code : "en";
+};
 
 /**
  * Makes the native layout direction match the UI language, so navigation, back-swipe, sheets and system controls
@@ -628,6 +645,13 @@ export const strings = () => STRINGS[langOf(getSettings().lang)];
 
 export function useI18n() {
   const lang = langOf(useSetting("lang"));
-  const num = (n: number | string) => (lang === "ar" ? String(n).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)]) : String(n));
-  return { lang, rtl: lang === "ar", t: STRINGS[lang], num };
+  const num = (n: number | string) => {
+    if (lang === "ar") return String(n).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)]);
+    // French writes a decimal comma. Only between digits, so the dot of a date's "déc." stays.
+    return lang === "fr" ? String(n).replace(/(\d)\.(\d)/g, "$1,$2") : String(n);
+  };
+  const t = STRINGS[lang];
+  /** A summary figure's label. French takes the singular after 0 and 1; English and Arabic keep one label. */
+  const countLabel = (key: keyof typeof frOne, n: number) => (lang === "fr" && n < 2 ? frOne[key] : t[key]);
+  return { lang, rtl: lang === "ar", t, num, countLabel };
 }
